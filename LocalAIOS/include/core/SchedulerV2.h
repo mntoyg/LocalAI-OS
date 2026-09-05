@@ -8,18 +8,24 @@
 
 class SchedulerV2 {
 private:
+    // Demo run: 10 ticks at 800 ms, then the scheduler stops itself.
+    static constexpr int kMaxTicks = 10;
+    static constexpr int kTickMs   = 800;
+
+    // guards tasks / runningIndex / tickCounter (touched by CLI + scheduler thread)
+    mutable std::mutex mtx;
+
     std::vector<Task> tasks;
-    int runningIndex; 
+    int runningIndex;
     int tickCounter;
 
-    std::atomic<bool> runnning;
+    std::atomic<bool> running;
     std::thread schedulerThread;
-    std::thread worker;
-    std::thread workerThread;
-    std::mutex mtx;
-    std::mutex coutMutex;
 
-    void schedulerLoop();
+    // ---- helpers: caller must already hold mtx ----
+    void selectNextLocked();
+    void tickAllLocked();
+    void preemptCurrentLocked();
 
 public:
     SchedulerV2();
@@ -35,8 +41,8 @@ public:
     void showTasks() const;
     void showTasks(const std::string& keyword) const;
 
-    int taskCount() const { return tasks.size(); }
-    void runNext();
+    int taskCount() const;
+
     // CFS-lite scheduler (ใช้ vruntime)
     void next();
     void tick();
@@ -47,8 +53,6 @@ public:
     // kill
     bool killTask(int pid);
     bool killTaskForce(int pid);
-
-    bool running();
 
     bool isRunning() const;
 

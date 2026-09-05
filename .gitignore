@@ -26,3 +26,21 @@ Desktop.ini
 .DS_Store
 *.so
 *.dylib
+
+# ---- AI agent local state (codex / claude / aider / hermes) ----
+# Ignore files themselves stay tracked so every tool sees the same rules.
+.claude/settings.local.json
+.claude/sessions/
+.claude/todos/
+.codex/
+.aider.chat.history.md
+.aider.input.history
+.aider.llm.history
+.aider.tags.cache*/
+.hermes/
+.cursor/
+
+# ---- merge / patch leftovers from parallel agents ----
+*.orig
+*.rej
+*.bak

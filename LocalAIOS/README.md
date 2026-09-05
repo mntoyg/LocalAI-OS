@@ -69,6 +69,17 @@ help                  command list
 q                     halt the system
 ```
 
+## Working with multiple AI tools
+
+This repo is edited by several AI coding tools (codex, claude, aider, hermes).
+Each has its own ignore file at the repo root - `.codexignore`, `.claudeignore`,
+`.aiderignore`, `.hermesignore` - all with the same rules, so no tool wastes
+context on build output, binaries, logs, or another tool's session state.
+
+`.gitignore` is the authoritative list (tools that only honour `.gitignore` still
+get the right behaviour). `.gitattributes` pins line endings to LF in the repo so
+tools on different platforms don't produce whole-file diffs.
+
 ## Roadmap
 
 1. Fill in the memory subsystem (allocator, sandboxed regions)

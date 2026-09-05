@@ -1,6 +1,5 @@
 #include "core/SchedulerV2.h"
 #include "utils/Console.h"
-#include "utils/Logger.h"
 
 #include <iostream>
 #include <limits>
@@ -8,14 +7,16 @@
 #include <thread>
 #include <chrono>
 
+// Lock order everywhere in this file: mtx -> gConsoleMutex. Never the reverse.
+
 SchedulerV2::SchedulerV2()
     : runningIndex(-1),
-      runnning(false),
-      tickCounter(0) {}
+      tickCounter(0),
+      running(false) {}
 
 SchedulerV2::~SchedulerV2()
 {
-    runnning = false;
+    running = false;
 
     if (schedulerThread.joinable())
         schedulerThread.join();
@@ -23,45 +24,66 @@ SchedulerV2::~SchedulerV2()
 
 bool SchedulerV2::isRunning() const
 {
-    return runnning.load();
+    return running.load();
 }
 
 void SchedulerV2::start()
 {
-    if (runnning.load())
+    if (running.load())
     {
         std::lock_guard<std::mutex> lock(gConsoleMutex);
         std::cout << "[Kernel] Scheduler is already running.\n";
         return;
     }
 
-    runnning = true;
-    tickCounter = 0;
+    // A previous run may have stopped itself after kMaxTicks and left the
+    // thread joinable. Assigning over a joinable thread calls std::terminate.
+    if (schedulerThread.joinable())
+        schedulerThread.join();
+
+    {
+        std::lock_guard<std::mutex> lock(mtx);
+        tickCounter = 0;
+    }
+
+    running = true;
 
     schedulerThread = std::thread([this]()
     {
-        while (runnning.load())
+        while (running.load())
         {
+            bool finished = false;
+
             {
-                std::lock_guard<std::mutex> lock(gConsoleMutex);
-                std::cout << "\n[Scheduler] Tick "
-                          << tickCounter
-                          << "\n";
+                std::lock_guard<std::mutex> lock(mtx);
+
+                {
+                    std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
+                    std::cout << "\n[Scheduler] Tick "
+                              << tickCounter
+                              << "\n";
+                }
+
+                selectNextLocked();
+                tickAllLocked();
+
+                tickCounter++;
+
+                if (tickCounter >= kMaxTicks)
+                {
+                    preemptCurrentLocked();
+                    finished = true;
+                }
             }
 
-            next();
-            tick();
-
-            tickCounter++;
-
-            if (tickCounter >= 10)
+            if (finished)
             {
-                runnning = false;
+                running = false;
                 break;
             }
 
             std::this_thread::sleep_for(
-                std::chrono::milliseconds(800)
+                std::chrono::milliseconds(kTickMs)
             );
         }
 
@@ -76,18 +98,29 @@ void SchedulerV2::start()
 
 void SchedulerV2::stop()
 {
-    if (!runnning.load())
+    if (!running.load())
         return;
 
-    runnning = false;
+    running = false;
 
+    // Must not hold mtx here: the scheduler thread needs it to finish its tick.
     if (schedulerThread.joinable())
         schedulerThread.join();
+
+    std::lock_guard<std::mutex> lock(mtx);
+    preemptCurrentLocked();
 }
 
 void SchedulerV2::addTask(const Task& t)
 {
+    std::lock_guard<std::mutex> lock(mtx);
     tasks.push_back(t);
+}
+
+int SchedulerV2::taskCount() const
+{
+    std::lock_guard<std::mutex> lock(mtx);
+    return (int)tasks.size();
 }
 
 void SchedulerV2::showTasks() const
@@ -97,7 +130,8 @@ void SchedulerV2::showTasks() const
 
 void SchedulerV2::showTasks(const std::string& keyword) const
 {
-    std::lock_guard<std::mutex> lock(gConsoleMutex);
+    std::lock_guard<std::mutex> lock(mtx);
+    std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
 
     std::cout << "PID   NAME           PRIORITY   STATE     CPU%   RUNTIME\n";
     std::cout << "---------------------------------------------------------\n";
@@ -126,7 +160,7 @@ void SchedulerV2::showTasks(const std::string& keyword) const
         double cpu = 0.0;
 
         if (totalRuntime > 0)
-            cpu = (double)t.getRuntime() * 100.0 / totalRuntime;
+            cpu = (double)t.getRuntime() * 100.0 / (double)totalRuntime;
 
         std::cout
         << std::left
@@ -142,6 +176,38 @@ void SchedulerV2::showTasks(const std::string& keyword) const
 
 void SchedulerV2::next()
 {
+    std::lock_guard<std::mutex> lock(mtx);
+    selectNextLocked();
+}
+
+void SchedulerV2::tick()
+{
+    std::lock_guard<std::mutex> lock(mtx);
+    tickAllLocked();
+}
+
+/* =========================
+   Locked helpers
+   ========================= */
+
+// The selected task stays RUNNING until something preempts it, so that top
+// has a task to report while the scheduler thread is ticking.
+void SchedulerV2::preemptCurrentLocked()
+{
+    if (runningIndex >= 0 &&
+        runningIndex < (int)tasks.size() &&
+        tasks[runningIndex].getState() == TaskState::RUNNING)
+    {
+        tasks[runningIndex].setState(TaskState::READY);
+    }
+
+    runningIndex = -1;
+}
+
+void SchedulerV2::selectNextLocked()
+{
+    preemptCurrentLocked();
+
     int selected = -1;
     long minVruntime = std::numeric_limits<long>::max();
 
@@ -157,7 +223,7 @@ void SchedulerV2::next()
 
     if (selected == -1)
     {
-        std::lock_guard<std::mutex> lock(gConsoleMutex);
+        std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
         std::cout << "[Scheduler] No READY tasks\n";
         return;
     }
@@ -165,9 +231,11 @@ void SchedulerV2::next()
     runningIndex = selected;
 
     tasks[selected].setState(TaskState::RUNNING);
+    tasks[selected].addRuntime(1);
+    tasks[selected].addVruntime(1);
 
     {
-        std::lock_guard<std::mutex> lock(gConsoleMutex);
+        std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
 
         std::cout
         << "[Scheduler] Running: "
@@ -176,32 +244,36 @@ void SchedulerV2::next()
         << tasks[selected].getVruntime()
         << ")\n";
     }
-
-    tasks[selected].addRuntime(1);
-    tasks[selected].addVruntime(1);
-
-    tasks[selected].setState(TaskState::READY);
-
-    runningIndex = -1;
 }
 
-void SchedulerV2::tick()
+void SchedulerV2::tickAllLocked()
 {
     for (auto& t : tasks)
         t.tick();
 }
 
+/* =========================
+   Task control
+   ========================= */
+
 bool SchedulerV2::sleepTask(int pid, int ticks)
 {
-    for (auto& t : tasks)
+    std::lock_guard<std::mutex> lock(mtx);
+
+    for (size_t i = 0; i < tasks.size(); ++i)
     {
+        Task& t = tasks[i];
+
         if (t.getPid() == pid &&
             t.getState() != TaskState::TERMINATED)
         {
             t.setState(TaskState::SLEEPING);
             t.setSleepTicks(ticks);
 
-            std::lock_guard<std::mutex> lock(gConsoleMutex);
+            if ((int)i == runningIndex)
+                runningIndex = -1;
+
+            std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
 
             std::cout
             << "[Scheduler] Task "
@@ -219,16 +291,17 @@ bool SchedulerV2::sleepTask(int pid, int ticks)
 
 bool SchedulerV2::wakeTask(int pid)
 {
+    std::lock_guard<std::mutex> lock(mtx);
+
     for (auto& t : tasks)
     {
         if (t.getPid() == pid &&
             t.getState() == TaskState::SLEEPING)
         {
-            t.setState(TaskState::READY);
             t.setSleepTicks(0);
+            t.setState(TaskState::READY);
 
-
-            std::lock_guard<std::mutex> lock(gConsoleMutex);
+            std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
 
             std::cout
             << "[Scheduler] Task "
@@ -244,6 +317,8 @@ bool SchedulerV2::wakeTask(int pid)
 
 bool SchedulerV2::killTask(int pid)
 {
+    std::lock_guard<std::mutex> lock(mtx);
+
     for (size_t i = 0; i < tasks.size(); ++i)
     {
         if (tasks[i].getPid() == pid &&
@@ -268,9 +343,10 @@ bool SchedulerV2::killTaskForce(int pid)
 
 void SchedulerV2::top() const
 {
-    std::lock_guard<std::mutex> lock(gConsoleMutex);
+    std::lock_guard<std::mutex> lock(mtx);
+    std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
 
-    if (runningIndex == -1)
+    if (runningIndex < 0 || runningIndex >= (int)tasks.size())
     {
         std::cout << "[top] No running task\n";
         return;

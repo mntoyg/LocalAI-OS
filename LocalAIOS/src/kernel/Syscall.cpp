@@ -1,4 +1,4 @@
-#include "Kernel/Syscall.h"
+#include "kernel/Syscall.h"
 #include "core/Kernel.h"
 
 int Syscall::handle(Kernel& kernel, int number, int arg1, int arg2) 

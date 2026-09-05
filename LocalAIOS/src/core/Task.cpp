@@ -5,9 +5,9 @@ Task::Task(int p, const std::string& n , int pr)
     : pid(p),
       name(n),
       priority(pr),
-      runtimeTicks(0),
       state(TaskState::READY),
       vruntime(0),
+      runtimeTicks(0),
       sleepTicks(0) {}
 
 
