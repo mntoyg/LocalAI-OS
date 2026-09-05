@@ -1,12 +1,22 @@
 #pragma once
 
+#include <cstddef>
+
 enum SyscallNumber
 {
     SYS_PS = 1,
     SYS_KILL,
     SYS_SLEEP,
     SYS_WAKE,
-    SYS_TOP 
+    SYS_TOP,
+
+    // memory
+    SYS_ALLOC,
+    SYS_FREE,
+    SYS_MEMINFO,
+    SYS_MEMMAP,
+    SYS_TOUCH,
+    SYS_QUOTA
 };
 
 class Kernel;
@@ -14,5 +24,10 @@ class Kernel;
 class Syscall
 {
 public:
-    static int handle(Kernel& kernel, int number, int arg1 = 0, int arg2 = 0);
+    // Arguments are long so an address fits alongside a pid or a byte count.
+    static int handle(Kernel& kernel,
+                      int number,
+                      long arg1 = 0,
+                      long arg2 = 0,
+                      long arg3 = 0);
 };

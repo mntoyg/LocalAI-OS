@@ -3,6 +3,7 @@
 #include <string>
 #include <ctime>
 #include "core/SchedulerV2.h"
+#include "memory/MemoryManager.h"
 
 class Kernel {
 public:
@@ -29,7 +30,17 @@ public:
 
     long getUptime() const;
 
+    // ===== memory =====
+    void memReport() const;
+    void memMap() const;
+    void allocate(int pid, std::size_t size);
+    void releaseMemory(int pid, std::size_t addr);
+    void touch(int pid, std::size_t addr, std::size_t size);
+    void setQuota(int pid, std::size_t bytes);
+    bool setMemStrategy(const std::string& name);
+
 private:
-    SchedulerV2 scheduler;
+    SchedulerV2   scheduler;
+    MemoryManager memory;
     std::time_t bootTime;   // 🔥 ย้ายมา private
 };

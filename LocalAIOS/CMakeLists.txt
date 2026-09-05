@@ -11,7 +11,23 @@ add_executable(LocalAIOS
     src/core/Kernel.cpp
     src/core/SchedulerV2.cpp
     src/core/Task.cpp
+    src/memory/Allocator.cpp
+    src/memory/Sandbox.cpp
+    src/memory/MemoryManager.cpp
     src/utils/Logger.cpp
     src/utils/Console.cpp
     src/kernel/Syscall.cpp
 )
+
+# Assert-based unit tests, no external framework.
+enable_testing()
+
+add_executable(memory_test
+    tests/memory_test.cpp
+    src/memory/Allocator.cpp
+    src/memory/Sandbox.cpp
+    src/memory/MemoryManager.cpp
+    src/utils/Console.cpp
+)
+
+add_test(NAME memory COMMAND memory_test)

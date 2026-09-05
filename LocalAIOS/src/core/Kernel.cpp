@@ -1,8 +1,10 @@
  #include "core/Kernel.h"
 #include "core/Task.h"
 #include "utils/Logger.h"
+#include "utils/Console.h"
 #include <iostream>
 #include <ctime>
+#include <string>
 
 /* =========================
    Constructor
@@ -15,6 +17,12 @@ Kernel::Kernel() {
     scheduler.addTask(Task(1, "AIAnalyzer", 1));
     scheduler.addTask(Task(2, "VisionModule", 2));
     scheduler.addTask(Task(3, "Logger", 3));
+
+    // Give each boot task a working set so the memory map is not empty.
+    std::string reason;
+    memory.allocate(1, 4096, reason);
+    memory.allocate(2, 8192, reason);
+    memory.allocate(3, 1024, reason);
 
     std::cout << "System Ready.\n";
 }
@@ -64,7 +72,14 @@ bool Kernel::wakeTask(int pid) {
 
 void Kernel::kill(int pid) {
     if (scheduler.killTask(pid)) {
-        std::cout << "[Kernel] Task " << pid << " killed\n";
+        const std::size_t reclaimed = memory.releaseAll(pid);
+
+        std::cout << "[Kernel] Task " << pid << " killed";
+
+        if (reclaimed > 0)
+            std::cout << " (" << reclaimed << " B reclaimed)";
+
+        std::cout << "\n";
     } else {
         std::cout << "[Kernel] Task not found\n";
     }
@@ -72,7 +87,14 @@ void Kernel::kill(int pid) {
 
 void Kernel::kill9(int pid) {
     if (scheduler.killTaskForce(pid)) {
-        std::cout << "[Kernel] Task " << pid << " force killed\n";
+        const std::size_t reclaimed = memory.releaseAll(pid);
+
+        std::cout << "[Kernel] Task " << pid << " force killed";
+
+        if (reclaimed > 0)
+            std::cout << " (" << reclaimed << " B reclaimed)";
+
+        std::cout << "\n";
     } else {
         std::cout << "[Kernel] Task not found\n";
     }
@@ -131,4 +153,91 @@ void Kernel::showOSInfo() const {
     std::cout << "Status    : "
               << (scheduler.isRunning() ? "RUNNING" : "STOPPED")
               << "\n";
+}
+
+/* =========================
+   Memory
+   ========================= */
+
+void Kernel::memReport() const {
+    memory.report();
+}
+
+void Kernel::memMap() const {
+    memory.dumpMap();
+}
+
+void Kernel::allocate(int pid, std::size_t size) {
+    if (pid != Sandbox::kKernelPid && !scheduler.hasTask(pid)) {
+        std::lock_guard<std::mutex> lock(gConsoleMutex);
+        std::cout << "[Memory] No such task: " << pid << "\n";
+        return;
+    }
+
+    std::string reason;
+    const std::size_t addr = memory.allocate(pid, size, reason);
+
+    std::lock_guard<std::mutex> lock(gConsoleMutex);
+
+    if (addr == Allocator::kInvalidAddress) {
+        std::cout << "[Memory] alloc failed for task " << pid
+                  << ": " << reason << "\n";
+        return;
+    }
+
+    std::cout << "[Memory] Task " << pid
+              << " got " << Allocator::alignUp(size)
+              << " B at 0x" << std::hex << addr << std::dec << "\n";
+}
+
+void Kernel::releaseMemory(int pid, std::size_t addr) {
+    std::string reason;
+    const bool ok = memory.release(pid, addr, reason);
+
+    std::lock_guard<std::mutex> lock(gConsoleMutex);
+
+    if (!ok) {
+        std::cout << "[Memory] free failed: " << reason << "\n";
+        return;
+    }
+
+    std::cout << "[Memory] Task " << pid
+              << " released 0x" << std::hex << addr << std::dec << "\n";
+}
+
+void Kernel::touch(int pid, std::size_t addr, std::size_t size) {
+    const AccessResult result = memory.access(pid, addr, size);
+
+    std::lock_guard<std::mutex> lock(gConsoleMutex);
+
+    std::cout << "[Memory] task " << pid
+              << " -> " << size << " B at 0x"
+              << std::hex << addr << std::dec << " : ";
+
+    if (result == AccessResult::OK)
+        std::cout << "OK\n";
+    else
+        std::cout << "DENIED (" << accessResultToString(result) << ")\n";
+}
+
+void Kernel::setQuota(int pid, std::size_t bytes) {
+    memory.setQuota(pid, bytes);
+
+    std::lock_guard<std::mutex> lock(gConsoleMutex);
+    std::cout << "[Memory] Task " << pid << " quota set to " << bytes << " B\n";
+}
+
+bool Kernel::setMemStrategy(const std::string& name) {
+    AllocStrategy parsed;
+
+    if (!parseStrategy(name, parsed))
+        return false;
+
+    memory.setStrategy(parsed);
+
+    std::lock_guard<std::mutex> lock(gConsoleMutex);
+    std::cout << "[Memory] Allocation strategy: "
+              << strategyToString(parsed) << "\n";
+
+    return true;
 }

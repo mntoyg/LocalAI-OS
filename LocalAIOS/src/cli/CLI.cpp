@@ -8,6 +8,7 @@
 #include <cctype>
 #include <sstream>
 #include <vector>
+#include <stdexcept>
 
 // ---------- utils ----------
 static std::string trim(std::string s)
@@ -21,20 +22,53 @@ static std::string trim(std::string s)
     return s;
 }
 
+// Accepts decimal or 0x hex. Returns false instead of throwing, so a typo
+// cannot take the kernel down the way a bare std::stoi would.
+static bool parseNumber(const std::string& text, long& out)
+{
+    try
+    {
+        std::size_t consumed = 0;
+        const long value = std::stol(text, &consumed, 0);
+
+        if (consumed != text.size())
+            return false;
+
+        out = value;
+        return true;
+    }
+    catch (const std::exception&)
+    {
+        return false;
+    }
+}
+
+static bool parseNonNegative(const std::string& text, long& out)
+{
+    return parseNumber(text, out) && out >= 0;
+}
+
 static void showHelp()
 {
     std::cout <<
     "Available commands:\n"
     "  ps\n"
     "  ps | grep <keyword>\n"
-    "  n                     (run next task)\n"
-    "  run | start           (start scheduler)\n"
+    "  n                          (run next task)\n"
+    "  run | start                (start scheduler)\n"
     "  stop\n"
     "  top\n"
     "  sleep <pid> <ticks>\n"
     "  wake <pid>\n"
     "  kill <pid>\n"
     "  kill -9 <pid>\n"
+    "  mem                        (memory summary)\n"
+    "  mem map                    (block map)\n"
+    "  alloc <pid> <bytes>\n"
+    "  free <pid> <addr>          (addr accepts 0x hex)\n"
+    "  touch <pid> <addr> <bytes> (sandbox access check)\n"
+    "  quota <pid> <bytes>\n"
+    "  strategy <first|best|worst>\n"
     "  os\n"
     "  uptime\n"
     "  help\n"
@@ -129,8 +163,15 @@ void runCLI(Kernel& kernel)
                 continue;
             }
 
-            int pid = std::stoi(tokens[1]);
-            int ticks = std::stoi(tokens[2]);
+            long pid = 0;
+            long ticks = 0;
+
+            if (!parseNonNegative(tokens[1], pid) ||
+                !parseNonNegative(tokens[2], ticks))
+            {
+                std::cout << "sleep: pid and ticks must be numbers\n";
+                continue;
+            }
 
             Syscall::handle(kernel, SYS_SLEEP, pid, ticks);
         }
@@ -144,7 +185,13 @@ void runCLI(Kernel& kernel)
                 continue;
             }
 
-            int pid = std::stoi(tokens[1]);
+            long pid = 0;
+
+            if (!parseNonNegative(tokens[1], pid))
+            {
+                std::cout << "wake: pid must be a number\n";
+                continue;
+            }
 
             Syscall::handle(kernel, SYS_WAKE, pid);
         }
@@ -152,15 +199,17 @@ void runCLI(Kernel& kernel)
         // ---------- kill ----------
         else if (cmd == "kill")
         {
-            if (tokens.size() == 3 && tokens[1] == "-9")
-            {
-                int pid = std::stoi(tokens[2]);
+            const bool forced = (tokens.size() == 3 && tokens[1] == "-9");
 
-                Syscall::handle(kernel, SYS_KILL, pid);
-            }
-            else if (tokens.size() == 2)
+            if (forced || tokens.size() == 2)
             {
-                int pid = std::stoi(tokens[1]);
+                long pid = 0;
+
+                if (!parseNonNegative(tokens[forced ? 2 : 1], pid))
+                {
+                    std::cout << "kill: pid must be a number\n";
+                    continue;
+                }
 
                 Syscall::handle(kernel, SYS_KILL, pid);
             }
@@ -168,6 +217,94 @@ void runCLI(Kernel& kernel)
             {
                 std::cout << "Usage: kill <pid> | kill -9 <pid>\n";
             }
+        }
+
+        // ---------- memory ----------
+        else if (cmd == "mem")
+        {
+            if (tokens.size() == 2 && tokens[1] == "map")
+                Syscall::handle(kernel, SYS_MEMMAP);
+            else if (tokens.size() == 1)
+                Syscall::handle(kernel, SYS_MEMINFO);
+            else
+                std::cout << "Usage: mem | mem map\n";
+        }
+
+        // ---------- alloc ----------
+        else if (cmd == "alloc")
+        {
+            long pid = 0;
+            long bytes = 0;
+
+            if (tokens.size() != 3 ||
+                !parseNonNegative(tokens[1], pid) ||
+                !parseNonNegative(tokens[2], bytes))
+            {
+                std::cout << "Usage: alloc <pid> <bytes>\n";
+                continue;
+            }
+
+            Syscall::handle(kernel, SYS_ALLOC, pid, bytes);
+        }
+
+        // ---------- free ----------
+        else if (cmd == "free")
+        {
+            long pid = 0;
+            long addr = 0;
+
+            if (tokens.size() != 3 ||
+                !parseNonNegative(tokens[1], pid) ||
+                !parseNonNegative(tokens[2], addr))
+            {
+                std::cout << "Usage: free <pid> <addr>\n";
+                continue;
+            }
+
+            Syscall::handle(kernel, SYS_FREE, pid, addr);
+        }
+
+        // ---------- touch (sandbox access check) ----------
+        else if (cmd == "touch")
+        {
+            long pid = 0;
+            long addr = 0;
+            long bytes = 0;
+
+            if (tokens.size() != 4 ||
+                !parseNonNegative(tokens[1], pid) ||
+                !parseNonNegative(tokens[2], addr) ||
+                !parseNonNegative(tokens[3], bytes))
+            {
+                std::cout << "Usage: touch <pid> <addr> <bytes>\n";
+                continue;
+            }
+
+            Syscall::handle(kernel, SYS_TOUCH, pid, addr, bytes);
+        }
+
+        // ---------- quota ----------
+        else if (cmd == "quota")
+        {
+            long pid = 0;
+            long bytes = 0;
+
+            if (tokens.size() != 3 ||
+                !parseNonNegative(tokens[1], pid) ||
+                !parseNonNegative(tokens[2], bytes))
+            {
+                std::cout << "Usage: quota <pid> <bytes>\n";
+                continue;
+            }
+
+            Syscall::handle(kernel, SYS_QUOTA, pid, bytes);
+        }
+
+        // ---------- allocation strategy ----------
+        else if (cmd == "strategy")
+        {
+            if (tokens.size() != 2 || !kernel.setMemStrategy(tokens[1]))
+                std::cout << "Usage: strategy <first|best|worst>\n";
         }
 
         // ---------- os info ----------

@@ -16,14 +16,24 @@ Working today:
   own thread (runs 10 ticks at 800 ms, then stops), sleep/wake/kill
 - **Task** — PID, name, priority, state machine (`READY / RUNNING / SLEEPING / TERMINATED`),
   `vruntime` + runtime accounting
-- **Syscall layer** — `SYS_PS`, `SYS_TOP`, `SYS_SLEEP`, `SYS_WAKE`, `SYS_KILL`
+- **Syscall layer** — `SYS_PS`, `SYS_TOP`, `SYS_SLEEP`, `SYS_WAKE`, `SYS_KILL`,
+  `SYS_ALLOC`, `SYS_FREE`, `SYS_MEMINFO`, `SYS_MEMMAP`, `SYS_TOUCH`, `SYS_QUOTA`
+- **Memory subsystem** — three layers:
+  - `Allocator` — one linear 64 KB pool, 8-byte alignment, first-fit / best-fit /
+    worst-fit, splitting on allocate and coalescing of neighbouring holes on
+    free, plus a fragmentation metric
+  - `Sandbox` — per-task byte quotas and ownership verdicts, so a task cannot
+    read another task's block (`OK` / `UNMAPPED` / `OUT_OF_BOUNDS` / `FOREIGN`);
+    pid 0 is the kernel and is exempt
+  - `MemoryManager` — the kernel-facing facade, the only layer that locks
+  Killing a task reclaims everything it held.
 - **CLI** — command parsing, `ps | grep <keyword>`, mutex-guarded console output
 - **Logger / Console** — timestamped logging, shared `gConsoleMutex` so the
   scheduler thread and the prompt don't interleave
 
 Scaffolded but not implemented yet (empty headers/sources on purpose):
-memory manager, allocator, sandbox, plugin loader, scheduling policies
-(safe / balanced / aggressive), `Config`, `ThreadPool`, demo mode, tests, docs.
+plugin loader, scheduling policies (safe / balanced / aggressive),
+`Config`, `ThreadPool`, demo mode, the remaining tests, docs.
 
 ## Layout
 
@@ -50,6 +60,14 @@ cmake --build build
 ./build/LocalAIOS
 ```
 
+Tests are assert-based with no external framework. `cmake --build build`
+also produces `memory_test`; run it directly or through ctest:
+
+```bash
+./build/memory_test      # 43 checks over the allocator, sandbox and manager
+ctest --test-dir build
+```
+
 ## Commands
 
 ```
@@ -63,6 +81,13 @@ sleep <pid> <ticks>   put a task to sleep
 wake <pid>            wake a sleeping task
 kill <pid>            terminate a task
 kill -9 <pid>         force terminate
+mem                   memory summary + per-task usage
+mem map               block map of the pool
+alloc <pid> <bytes>   allocate for a task
+free <pid> <addr>     release a block (addr accepts 0x hex)
+touch <pid> <a> <n>   sandbox access check, prints the verdict
+quota <pid> <bytes>   change a task's quota
+strategy <first|best|worst>
 os                    kernel info
 uptime                seconds since boot
 help                  command list
@@ -82,7 +107,7 @@ tools on different platforms don't produce whole-file diffs.
 
 ## Roadmap
 
-1. Fill in the memory subsystem (allocator, sandboxed regions)
+1. ~~Fill in the memory subsystem (allocator, sandboxed regions)~~ done
 2. Make `SchedulerPolicy` real and swap CFS-lite behind the `IScheduler` interface
 3. Load AI plugins at runtime through `PluginLoader` / `AIPlugin`
 4. Wire `config/system.yaml` into `Config`

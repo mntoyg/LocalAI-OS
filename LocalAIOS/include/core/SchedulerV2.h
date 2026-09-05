@@ -43,6 +43,9 @@ public:
 
     int taskCount() const;
 
+    // true while pid exists and has not been terminated
+    bool hasTask(int pid) const;
+
     // CFS-lite scheduler (ใช้ vruntime)
     void next();
     void tick();

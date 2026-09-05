@@ -123,6 +123,17 @@ int SchedulerV2::taskCount() const
     return (int)tasks.size();
 }
 
+bool SchedulerV2::hasTask(int pid) const
+{
+    std::lock_guard<std::mutex> lock(mtx);
+
+    for (const auto& t : tasks)
+        if (t.getPid() == pid && t.getState() != TaskState::TERMINATED)
+            return true;
+
+    return false;
+}
+
 void SchedulerV2::showTasks() const
 {
     showTasks("");
