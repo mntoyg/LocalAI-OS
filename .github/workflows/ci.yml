@@ -1,0 +1,54 @@
+name: C++ quality gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-lint-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install clang-tidy
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes clang-tidy
+
+      - name: Configure
+        run: cmake -S LocalAIOS -B LocalAIOS/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Build
+        run: cmake --build LocalAIOS/build/ci --parallel 2
+
+      - name: Run clang-tidy
+        run: python3 LocalAIOS/tools/run_clang_tidy.py --build-dir LocalAIOS/build/ci
+
+      - name: Run tests
+        run: cmake -DTEST_BUILD_DIR=LocalAIOS/build/ci -P LocalAIOS/tools/run_ctest.cmake
+
+  windows-test:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure
+        run: cmake -S LocalAIOS -B LocalAIOS/build/ci -A x64
+
+      - name: Build
+        run: cmake --build LocalAIOS/build/ci --config Release --parallel 2
+
+      - name: Run tests
+        run: cmake -DTEST_BUILD_DIR=LocalAIOS/build/ci -DTEST_CONFIG=Release -P LocalAIOS/tools/run_ctest.cmake

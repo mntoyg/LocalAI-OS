@@ -5,6 +5,7 @@
 * text=auto
 
 *.sh    text eol=lf
+/.githooks/pre-commit text eol=lf
 *.bat   text eol=crlf
 *.cmd   text eol=crlf
 
