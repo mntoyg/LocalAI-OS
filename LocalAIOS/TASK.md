@@ -19,13 +19,13 @@ Set up a repository-managed pre-commit hook and GitHub Actions lint/test workflo
 - Updated README to document in-process selection and defer `system.yaml` startup wiring to P3.
 
 ## Next
-1. Rerun `git hook run pre-commit` and require clang-tidy/build/CTest to pass.
-2. After the hook passes, commit and push the reviewed P1 plus quality-gate changes to a review branch, then inspect the first GitHub Actions run.
+1. Owner reviews draft PR #1 and decides whether to request changes or mark it ready to merge.
+2. After P1 lands, scope P2's plugin ABI, ownership/lifetime, and failure-fallback contracts, with owner decisions before implementation.
 
 ## Open edge cases
 - The owner installed `clang-tidy` 23.1.7; the first hook attempt exposed a missing compilation database and C-vs-C++ header parsing.
 - Compile-database lint also showed pre-existing broad `bugprone-*` diagnostics; the gate now selects clang-analyzer checks only.
-- GitHub Actions remain unverified until the workflow is committed and pushed.
+- GitHub Actions run #1 passed on Linux and Windows; see the verification record below.
 - The apt repository resolves the current `clang-tidy` package version, so lint behavior can change when that package updates.
 - Resolved: `vruntime` now saturates at numeric bounds; a READY task at `LONG_MAX` remains schedulable.
 - Exact `system.yaml` key/value schema and invalid-config behavior belong to P3.
@@ -51,11 +51,10 @@ Set up a repository-managed pre-commit hook and GitHub Actions lint/test workflo
 - Quality-gate baseline: default build/CTest -> pass, 3/3; clang-format and clang-tidy were initially absent. Strict compiler baseline exposed existing Logger `DEBUG` switch and Windows `time_t`-to-`long` warnings; no product files were changed for those unrelated findings.
 - `run_clang_tidy.py` Python syntax check -> pass; traversal attempt -> rejected as outside LocalAIOS; clang-tidy 23.1.7 is now available.
 - Corrected full hook: `git hook run pre-commit` -> pass; clang-tidy analyzed the MinGW compilation database, Release build passed, and CTest passed 3/3.
+- GitHub Actions run #1 for PR #1 -> Linux lint/build/CTest passed; Windows MSVC build/CTest passed.
 - Workflow YAML structural parse -> pass; assertions confirmed pull-request/push-to-main triggers and `contents: read` permissions.
 - `git check-attr text eol -- .githooks/pre-commit` -> `text: set`, `eol: lf`; `git diff --check` -> pass.
 - `run_ctest.cmake` default build -> 3/3 passed; Release build -> 3/3 passed; empty-test fixture -> rejected with `CTest found no registered tests`.
 - QA review -> 3 findings (1 Medium, 2 Low), all closed by static re-review; Security review -> 2 findings (1 Medium, 1 Low), both closed by static re-review.
 - Initial hook after clang-tidy installation -> failed because direct-file invocation lacked C++ compilation flags; full compile-database run identified baseline bugprone diagnostics and an out-of-range enum cast test.
 - Manual MinGW compile-database clang-tidy (`clang-analyzer-*`) -> pass; Release build -> pass; CTest -> 3/3 passed.
-- GitHub Actions remain unverified until the workflow is pushed and runs on GitHub.
-- Commit/push remain pending the full hook and owner-authorized review-branch push.

@@ -43,4 +43,4 @@ Expected result: clang-tidy exits 0 using the compiler flags from the compilatio
 - 2026-12-08, LocalAIOS: CTest wrapper passed default and Release builds (3/3 each), rejected an empty test registry, YAML structure parsed, path traversal rejected, and QA/Security static re-reviews closed all findings.
 - 2026-12-08, LocalAIOS: MinGW clang-tidy 23.1.7 passed the selected clang-analyzer checks; Release build and CTest passed 3/3 after using a compile database.
 - 2026-12-08, LocalAIOS: full `git hook run pre-commit` passed on the staged snapshot; clang-tidy, Release build, and CTest 3/3 passed.
-- UNVERIFIED: GitHub Actions run until the workflow is pushed.
+- 2026-12-08, LocalAIOS: GitHub Actions run #1 for PR #1 passed Linux lint/build/CTest and Windows MSVC build/CTest.
