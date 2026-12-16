@@ -1,4 +1,5 @@
 #include "core/SchedulerV2.h"
+#include "plugin/PluginLoader.h"
 #include "utils/Console.h"
 
 #include <iostream>
@@ -12,14 +13,23 @@
 SchedulerV2::SchedulerV2()
     : runningIndex(-1),
       tickCounter(0),
+      configuredPolicy(SchedulerPolicy::CFS_LITE),
       running(false),
       selectionPolicy(makeSchedulerSelectionPolicy(SchedulerPolicy::CFS_LITE)) {}
 
 SchedulerV2::SchedulerV2(SchedulerPolicy policy)
     : runningIndex(-1),
       tickCounter(0),
+      configuredPolicy(policy),
       running(false),
       selectionPolicy(makeSchedulerSelectionPolicy(policy)) {}
+
+SchedulerV2::SchedulerV2(SchedulerPolicy policy, const std::string& pluginPath)
+    : runningIndex(-1),
+      tickCounter(0),
+      configuredPolicy(policy),
+      running(false),
+      selectionPolicy(makeSchedulerSelectionPolicy(policy, pluginPath)) {}
 
 SchedulerV2::~SchedulerV2()
 {
@@ -32,6 +42,22 @@ SchedulerV2::~SchedulerV2()
 bool SchedulerV2::isRunning() const
 {
     return running.load();
+}
+
+std::string SchedulerV2::policyName() const
+{
+    std::lock_guard<std::mutex> lock(mtx);
+    if (configuredPolicy == SchedulerPolicy::CFS_LITE)
+        return "CFS-lite";
+
+    if (configuredPolicy == SchedulerPolicy::AI_ADAPTIVE)
+    {
+        const auto* plugin = dynamic_cast<const PluginLoader*>(selectionPolicy.get());
+        if (plugin != nullptr)
+            return plugin->isLoaded() ? "AI_ADAPTIVE (plugin)"
+                                      : "CFS_LITE (plugin fallback)";
+    }
+    return policyToString(configuredPolicy);
 }
 
 void SchedulerV2::start()

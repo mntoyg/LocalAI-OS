@@ -1,4 +1,5 @@
 #include "core/SchedulerPolicy.h"
+#include "plugin/PluginLoader.h"
 
 #include <stdexcept>
 
@@ -73,4 +74,15 @@ std::unique_ptr<const ISchedulerSelectionPolicy> makeSchedulerSelectionPolicy(
             throw std::invalid_argument(
                 "Unsupported scheduler policy: " + policyToString(policy));
     }
+}
+
+std::unique_ptr<const ISchedulerSelectionPolicy> makeSchedulerSelectionPolicy(
+    SchedulerPolicy policy,
+    const std::string& pluginPath)
+{
+    if (policy != SchedulerPolicy::AI_ADAPTIVE)
+        throw std::invalid_argument(
+            "A plugin path is only valid for AI_ADAPTIVE scheduler policy");
+
+    return std::make_unique<PluginLoader>(pluginPath);
 }

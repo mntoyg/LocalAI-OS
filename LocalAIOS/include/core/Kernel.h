@@ -8,6 +8,7 @@
 class Kernel {
 public:
     Kernel();
+    explicit Kernel(const std::string& schedulerPluginPath);
     ~Kernel();  // ✅ สำคัญมาก (แก้ error destructor)
 
     void boot();
@@ -40,6 +41,8 @@ public:
     bool setMemStrategy(const std::string& name);
 
 private:
+    void initialize();
+
     SchedulerV2   scheduler;
     MemoryManager memory;
     std::time_t bootTime;   // 🔥 ย้ายมา private

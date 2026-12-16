@@ -41,5 +41,8 @@ public:
 
 std::unique_ptr<const ISchedulerSelectionPolicy> makeSchedulerSelectionPolicy(
     SchedulerPolicy policy);
+std::unique_ptr<const ISchedulerSelectionPolicy> makeSchedulerSelectionPolicy(
+    SchedulerPolicy policy,
+    const std::string& pluginPath);
 
 #endif
