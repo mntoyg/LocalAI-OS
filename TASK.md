@@ -11,12 +11,14 @@ loader, deterministic fallback, and lifecycle tests.
   fixtures.
 - Default MinGW CTest and MSVC Release CTest passed 4/4.
 - clang-tidy completed with exit code 0.
+- Pre-commit hook passed on the staged source.
+- GitHub Actions run #3 passed Linux clang-tidy/build/CTest and Windows
+  configure/build/CTest.
 
 ## Next
 
-- Push the feature branch and open a draft PR against the P1 branch to run Linux
-  CI. Do not merge without owner approval.
-- Record the Linux result after CI completes.
+- Keep PR #2 as a draft stacked on PR #1. Do not merge either PR without owner
+  approval.
 
 ## Open edges
 
@@ -24,4 +26,3 @@ loader, deterministic fallback, and lifecycle tests.
   be isolated by the current design.
 - Local Windows Release build emits a conversion warning in the existing
   `Kernel::getUptime()` return path.
-- Linux dynamic loading has not been built or executed locally.

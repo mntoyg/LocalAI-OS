@@ -32,8 +32,8 @@ plugin startup, and plugin-instance destruction.
 3. Pass CTest in both build directories, including ABI rejection, missing
    entry point, load failure, invalid index fallback, and instance destruction.
 4. Run clang-tidy and `git diff --check`.
-5. Push the feature branch, open a draft PR against the P1 branch, record Linux
-   CI evidence, and append the result to `PROGRESS.md`.
+5. Record Linux CI evidence in `PROGRESS.md`. Keep the PR draft and do not merge
+   either stacked PR without owner approval.
 
 ## Edge cases
 
