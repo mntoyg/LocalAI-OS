@@ -4,7 +4,9 @@
 #include <thread>
 #include <mutex>
 #include <atomic>
+#include <memory>
 #include "Task.h"
+#include "SchedulerPolicy.h"
 
 class SchedulerV2 {
 private:
@@ -21,6 +23,7 @@ private:
 
     std::atomic<bool> running;
     std::thread schedulerThread;
+    std::unique_ptr<const ISchedulerSelectionPolicy> selectionPolicy;
 
     // ---- helpers: caller must already hold mtx ----
     void selectNextLocked();
@@ -29,6 +32,7 @@ private:
 
 public:
     SchedulerV2();
+    explicit SchedulerV2(SchedulerPolicy policy);
     ~SchedulerV2();
 
     void start();

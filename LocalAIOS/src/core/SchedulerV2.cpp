@@ -2,8 +2,8 @@
 #include "utils/Console.h"
 
 #include <iostream>
-#include <limits>
 #include <iomanip>
+#include <stdexcept>
 #include <thread>
 #include <chrono>
 
@@ -12,7 +12,14 @@
 SchedulerV2::SchedulerV2()
     : runningIndex(-1),
       tickCounter(0),
-      running(false) {}
+      running(false),
+      selectionPolicy(makeSchedulerSelectionPolicy(SchedulerPolicy::CFS_LITE)) {}
+
+SchedulerV2::SchedulerV2(SchedulerPolicy policy)
+    : runningIndex(-1),
+      tickCounter(0),
+      running(false),
+      selectionPolicy(makeSchedulerSelectionPolicy(policy)) {}
 
 SchedulerV2::~SchedulerV2()
 {
@@ -219,27 +226,38 @@ void SchedulerV2::selectNextLocked()
 {
     preemptCurrentLocked();
 
-    int selected = -1;
-    long minVruntime = std::numeric_limits<long>::max();
+    std::vector<SchedulerCandidate> candidates;
+    std::vector<std::size_t> taskIndices;
+    candidates.reserve(tasks.size());
+    taskIndices.reserve(tasks.size());
 
     for (size_t i = 0; i < tasks.size(); i++)
     {
-        if (tasks[i].getState() == TaskState::READY &&
-            tasks[i].getVruntime() < minVruntime)
+        if (tasks[i].getState() == TaskState::READY)
         {
-            minVruntime = tasks[i].getVruntime();
-            selected = (int)i;
+            candidates.push_back({
+                tasks[i].getPid(),
+                tasks[i].getPriority(),
+                tasks[i].getVruntime()
+            });
+            taskIndices.push_back(i);
         }
     }
 
-    if (selected == -1)
+    const std::optional<std::size_t> selectedCandidate =
+        selectionPolicy->select(candidates);
+    if (!selectedCandidate)
     {
         std::lock_guard<std::mutex> consoleLock(gConsoleMutex);
         std::cout << "[Scheduler] No READY tasks\n";
         return;
     }
 
-    runningIndex = selected;
+    if (*selectedCandidate >= taskIndices.size())
+        throw std::logic_error("Scheduler policy returned an invalid candidate index");
+
+    const std::size_t selected = taskIndices[*selectedCandidate];
+    runningIndex = static_cast<int>(selected);
 
     tasks[selected].setState(TaskState::RUNNING);
     tasks[selected].addRuntime(1);

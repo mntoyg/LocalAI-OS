@@ -1,5 +1,6 @@
 #include "core/Task.h"
 #include <iostream>
+#include <limits>
 
 Task::Task(int p, const std::string& n , int pr) 
     : pid(p),
@@ -56,7 +57,16 @@ void Task::setState(TaskState s) {
 }
 
 void Task::addVruntime(long v) {
-    vruntime += v;
+    const long maxVruntime = std::numeric_limits<long>::max();
+    const long minVruntime = std::numeric_limits<long>::lowest();
+
+    if (v > 0 && vruntime > maxVruntime - v) {
+        vruntime = maxVruntime;
+    } else if (v < 0 && vruntime < minVruntime - v) {
+        vruntime = minVruntime;
+    } else {
+        vruntime += v;
+    }
 }
 
 void Task::execute() {

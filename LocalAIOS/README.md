@@ -12,8 +12,9 @@ decide *which* task runs next, instead of a fixed algorithm.
 Working today:
 
 - **Kernel** — boot sequence, uptime, OS info, task control facade
-- **SchedulerV2** — CFS-lite selection by `vruntime`, preemptive tick loop on its
-  own thread (runs 10 ticks at 800 ms, then stops), sleep/wake/kill
+- **SchedulerV2** — CFS-lite by default, with in-process CFS-lite, FIFO, and
+  PRIORITY policy selection; preemptive tick loop on its own thread (runs 10
+  ticks at 800 ms, then stops), sleep/wake/kill
 - **Task** — PID, name, priority, state machine (`READY / RUNNING / SLEEPING / TERMINATED`),
   `vruntime` + runtime accounting
 - **Syscall layer** — `SYS_PS`, `SYS_TOP`, `SYS_SLEEP`, `SYS_WAKE`, `SYS_KILL`,
@@ -31,9 +32,15 @@ Working today:
 - **Logger / Console** — timestamped logging, shared `gConsoleMutex` so the
   scheduler thread and the prompt don't interleave
 
-Scaffolded but not implemented yet (empty headers/sources on purpose):
-plugin loader, scheduling policies (safe / balanced / aggressive),
-`Config`, `ThreadPool`, demo mode, the remaining tests, docs.
+Policy selection is currently an in-process scheduler constructor option.
+Startup selection through `config/system.yaml` is planned for P3 and is not
+implemented yet.
+
+Current tests cover memory management, scheduler selection, and scheduling
+policies. CLI, config parsing, and plugin loading do not have tests yet.
+
+Scaffolded but not implemented yet: plugin loading, `Config`, `ThreadPool`, and
+demo mode.
 
 ## Layout
 
@@ -44,7 +51,7 @@ LocalAIOS/
 ├── include/              # headers (core, cli, kernel, memory, plugin, policy, utils)
 ├── src/                  # implementations
 ├── plugins/              # AI plugin experiments (rule-based, adaptive priority, NLP)
-├── tests/                # unit test placeholders
+├── tests/                # unit tests
 ├── config/system.yaml
 └── docs/
 ```
@@ -60,13 +67,18 @@ cmake --build build
 ./build/LocalAIOS
 ```
 
-Tests are assert-based with no external framework. `cmake --build build`
-also produces `memory_test`; run it directly or through ctest:
+Tests use no external framework. `cmake --build build` also produces
+`memory_test`, `scheduler_v2_test`, and `policy_test`; run them directly or
+through ctest:
 
 ```bash
 ./build/memory_test      # 43 checks over the allocator, sandbox and manager
 ctest --test-dir build
 ```
+
+The repository also provides a local pre-commit hook and GitHub Actions quality
+gates. See [`docs/development-workflow.md`](docs/development-workflow.md) to
+enable the hook and run clang-tidy, build, and tests.
 
 ## Commands
 
@@ -108,7 +120,8 @@ tools on different platforms don't produce whole-file diffs.
 ## Roadmap
 
 1. ~~Fill in the memory subsystem (allocator, sandboxed regions)~~ done
-2. Make `SchedulerPolicy` real and swap CFS-lite behind the `IScheduler` interface
+2. ~~Add selectable CFS-lite, FIFO, and PRIORITY policies to `SchedulerV2`~~ done
 3. Load AI plugins at runtime through `PluginLoader` / `AIPlugin`
 4. Wire `config/system.yaml` into `Config`
-5. Actual tests in `tests/`
+5. Add tests for CLI behavior, config parsing, and plugin loading; these areas
+   do not have coverage yet

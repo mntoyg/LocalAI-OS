@@ -9,6 +9,7 @@ add_executable(LocalAIOS
     main.cpp
     src/cli/CLI.cpp
     src/core/Kernel.cpp
+    src/core/SchedulerPolicy.cpp
     src/core/SchedulerV2.cpp
     src/core/Task.cpp
     src/memory/Allocator.cpp
@@ -19,7 +20,7 @@ add_executable(LocalAIOS
     src/kernel/Syscall.cpp
 )
 
-# Assert-based unit tests, no external framework.
+# Standalone unit tests, no external framework.
 enable_testing()
 
 add_executable(memory_test
@@ -31,3 +32,23 @@ add_executable(memory_test
 )
 
 add_test(NAME memory COMMAND memory_test)
+
+add_executable(scheduler_v2_test
+    tests/scheduler_v2_test.cpp
+    src/core/SchedulerPolicy.cpp
+    src/core/SchedulerV2.cpp
+    src/core/Task.cpp
+    src/utils/Console.cpp
+)
+
+add_test(NAME scheduler_v2 COMMAND scheduler_v2_test)
+
+add_executable(policy_test
+    tests/policy_test.cpp
+    src/core/SchedulerPolicy.cpp
+    src/core/SchedulerV2.cpp
+    src/core/Task.cpp
+    src/utils/Console.cpp
+)
+
+add_test(NAME policy COMMAND policy_test)
