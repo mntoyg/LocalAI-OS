@@ -33,14 +33,29 @@ Working today:
   scheduler thread and the prompt don't interleave
 
 Policy selection is currently an in-process scheduler constructor option.
-Startup selection through `config/system.yaml` is planned for P3 and is not
-implemented yet.
+Startup selection through `config/system.yaml` is planned for P3. Until then,
+an ABI V1 scheduler plugin can be selected at startup with
+`--scheduler-plugin <library-path>`.
 
-Current tests cover memory management, scheduler selection, and scheduling
-policies. CLI, config parsing, and plugin loading do not have tests yet.
+Current tests cover memory management, scheduler selection, scheduling
+policies, and plugin loading. CLI and config parsing do not have tests yet.
 
-Scaffolded but not implemented yet: plugin loading, `Config`, `ThreadPool`, and
-demo mode.
+`Config`, `ThreadPool`, and demo mode are not implemented yet.
+
+Runtime plugins use the versioned C ABI in `include/plugin/PluginApi.h`. The
+host passes a read-only snapshot of READY candidates containing PID, priority,
+and vruntime. A plugin returns one candidate index. The plugin instance and
+library stay loaded for the lifetime of `SchedulerV2`, then the host destroys
+the instance before unloading the library. Loading, initialization, callback,
+or result validation failures disable the plugin and use CFS-lite for the rest
+of that scheduler's lifetime. Plugins run in-process and must be trusted and
+return promptly. A plugin crash or a callback that never returns cannot be
+contained by this ABI.
+
+Build the sample shared library with `cmake --build build --target
+example_scheduler_plugin`, then launch it with `LocalAIOS --scheduler-plugin
+<library-path>`. See [`docs/plugin-abi.md`](docs/plugin-abi.md) for the ABI,
+lifecycle, and fallback contract.
 
 ## Layout
 
@@ -121,7 +136,6 @@ tools on different platforms don't produce whole-file diffs.
 
 1. ~~Fill in the memory subsystem (allocator, sandboxed regions)~~ done
 2. ~~Add selectable CFS-lite, FIFO, and PRIORITY policies to `SchedulerV2`~~ done
-3. Load AI plugins at runtime through `PluginLoader` / `AIPlugin`
+3. ~~Load ABI V1 scheduler plugins at runtime through `PluginLoader`~~ done
 4. Wire `config/system.yaml` into `Config`
-5. Add tests for CLI behavior, config parsing, and plugin loading; these areas
-   do not have coverage yet
+5. Add tests for CLI behavior and config parsing

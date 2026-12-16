@@ -20,6 +20,7 @@ private:
     std::vector<Task> tasks;
     int runningIndex;
     int tickCounter;
+    SchedulerPolicy configuredPolicy;
 
     std::atomic<bool> running;
     std::thread schedulerThread;
@@ -33,6 +34,7 @@ private:
 public:
     SchedulerV2();
     explicit SchedulerV2(SchedulerPolicy policy);
+    SchedulerV2(SchedulerPolicy policy, const std::string& pluginPath);
     ~SchedulerV2();
 
     void start();
@@ -62,6 +64,7 @@ public:
     bool killTaskForce(int pid);
 
     bool isRunning() const;
+    std::string policyName() const;
 
     // top
     void top() const;

@@ -93,6 +93,8 @@ void testEnumOrdinalsRemainStable()
 void testFifoUsesInsertionOrderAndCanReselectFirstTask()
 {
     SchedulerV2 scheduler(SchedulerPolicy::FIFO);
+    check(scheduler.policyName() == "FIFO",
+          "policyName should report the selected in-process policy");
     scheduler.addTask(Task(1, "First", 1));
     scheduler.addTask(Task(2, "Second", 100));
 
@@ -100,6 +102,13 @@ void testFifoUsesInsertionOrderAndCanReselectFirstTask()
                       "FIFO should select the earliest added READY task");
     checkSelectedTask(scheduler, 1, "First",
                       "FIFO should keep selecting the earliest READY task");
+}
+
+void testDefaultPolicyNamePreservesCfsLiteDisplay()
+{
+    SchedulerV2 scheduler;
+    check(scheduler.policyName() == "CFS-lite",
+          "the default policy display should remain CFS-lite");
 }
 
 void testPriorityUsesHighestValueAndInsertionOrderForTies()
@@ -263,6 +272,7 @@ void testSleepWakeKillAndTickControlsRemainAvailable()
 int main()
 {
     testEnumOrdinalsRemainStable();
+    testDefaultPolicyNamePreservesCfsLiteDisplay();
     testFifoUsesInsertionOrderAndCanReselectFirstTask();
     testPriorityUsesHighestValueAndInsertionOrderForTies();
     testPoliciesReturnNoSelectionForEmptyCandidates();

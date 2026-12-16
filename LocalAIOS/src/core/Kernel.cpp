@@ -9,7 +9,16 @@
 /* =========================
    Constructor
    ========================= */
-Kernel::Kernel() {
+Kernel::Kernel() : bootTime(0) {
+    initialize();
+}
+
+Kernel::Kernel(const std::string& schedulerPluginPath)
+    : scheduler(SchedulerPolicy::AI_ADAPTIVE, schedulerPluginPath), bootTime(0) {
+    initialize();
+}
+
+void Kernel::initialize() {
     std::cout << "System booting...\n";
 
     bootTime = std::time(nullptr);
@@ -148,7 +157,7 @@ void Kernel::next() {
    ========================= */
 void Kernel::showOSInfo() const {
     std::cout << "LocalAIOS Kernel v0.1\n";
-    std::cout << "Scheduler : CFS-lite\n";
+    std::cout << "Scheduler : " << scheduler.policyName() << "\n";
     std::cout << "Tasks     : " << scheduler.taskCount() << "\n";
     std::cout << "Status    : "
               << (scheduler.isRunning() ? "RUNNING" : "STOPPED")
