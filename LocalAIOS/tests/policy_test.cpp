@@ -269,6 +269,32 @@ void testSleepWakeKillAndTickControlsRemainAvailable()
                       "the scheduler should continue selecting remaining tasks after kill");
 }
 
+void testSleepTaskRequiresAtLeastOneTick()
+{
+    SchedulerV2 scheduler(SchedulerPolicy::FIFO);
+    scheduler.addTask(Task(1, "SleepBoundary", 1));
+
+    check(!scheduler.sleepTask(1, 0),
+          "sleepTask should reject a zero-tick duration");
+    check(!scheduler.sleepTask(1, -1),
+          "sleepTask should reject a negative duration");
+
+    std::string output = captureOutput([&]() {
+        scheduler.showTasks();
+    });
+    check(taskShowsState(output, "SleepBoundary", "READY"),
+          "rejected sleep durations should leave a READY task unchanged");
+
+    check(scheduler.sleepTask(1, 1),
+          "sleepTask should accept the one-tick minimum");
+    scheduler.tick();
+    output = captureOutput([&]() {
+        scheduler.showTasks();
+    });
+    check(taskShowsState(output, "SleepBoundary", "READY"),
+          "a one-tick sleep should wake after one scheduler tick");
+}
+
 int main()
 {
     testEnumOrdinalsRemainStable();
@@ -280,6 +306,7 @@ int main()
     testVruntimeAdditionSaturatesAtLongMin();
     testPoliciesReceiveOnlyReadyCandidates();
     testUnsupportedPoliciesFailClosed();
+    testSleepTaskRequiresAtLeastOneTick();
     testSleepWakeKillAndTickControlsRemainAvailable();
     return 0;
 }

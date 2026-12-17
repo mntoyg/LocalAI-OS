@@ -28,7 +28,8 @@ Working today:
     pid 0 is the kernel and is exempt
   - `MemoryManager` — the kernel-facing facade, the only layer that locks
   Killing a task reclaims everything it held.
-- **CLI** — command parsing, `ps | grep <keyword>`, mutex-guarded console output
+- **CLI** — command parsing, `ps | grep <keyword>`, mutex-guarded console output,
+  with clean scheduler shutdown on end-of-input
 - **Startup configuration** — validated `config/system.yaml` settings for
   scheduler policy and plugin path, with `--config` and legacy plugin overrides
 - **Logger / Console** — timestamped logging, shared `gConsoleMutex` so the
@@ -135,7 +136,7 @@ n                     run the next task once
 run | start           start the preemptive scheduler
 stop                  stop the scheduler
 top                   show the currently running task
-sleep <pid> <ticks>   put a task to sleep
+sleep <pid> <ticks>   put a task to sleep (1..INT_MAX ticks)
 wake <pid>            wake a sleeping task
 kill <pid>            terminate a task
 kill -9 <pid>         force terminate
@@ -151,6 +152,9 @@ uptime                seconds since boot
 help                  command list
 q                     halt the system
 ```
+
+Task ID arguments must be nonnegative and no greater than the platform's
+`int` maximum. Negative and out-of-range IDs are rejected before dispatch.
 
 ## Working with multiple AI tools
 

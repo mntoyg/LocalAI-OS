@@ -70,6 +70,8 @@ add_library(missing_entry_scheduler_plugin MODULE tests/plugins/missing_entry_sc
 add_library(failed_init_scheduler_plugin MODULE tests/plugins/failed_init_scheduler_plugin.cpp)
 add_library(short_api_scheduler_plugin MODULE tests/plugins/short_api_scheduler_plugin.cpp)
 add_library(missing_callback_scheduler_plugin MODULE tests/plugins/missing_callback_scheduler_plugin.cpp)
+add_library(nonzero_status_scheduler_plugin MODULE tests/plugins/nonzero_status_scheduler_plugin.cpp)
+add_library(throwing_select_scheduler_plugin MODULE tests/plugins/throwing_select_scheduler_plugin.cpp)
 
 foreach(plugin_target IN ITEMS
         example_scheduler_plugin
@@ -79,7 +81,9 @@ foreach(plugin_target IN ITEMS
         missing_entry_scheduler_plugin
         failed_init_scheduler_plugin
         short_api_scheduler_plugin
-        missing_callback_scheduler_plugin)
+        missing_callback_scheduler_plugin
+        nonzero_status_scheduler_plugin
+        throwing_select_scheduler_plugin)
     target_include_directories(${plugin_target} PRIVATE include)
     set_target_properties(${plugin_target} PROPERTIES CXX_STANDARD 17)
 endforeach()
@@ -102,6 +106,8 @@ add_test(NAME plugin_loader COMMAND plugin_loader_test
     $<TARGET_FILE:failed_init_scheduler_plugin>
     $<TARGET_FILE:short_api_scheduler_plugin>
     $<TARGET_FILE:missing_callback_scheduler_plugin>
+    $<TARGET_FILE:nonzero_status_scheduler_plugin>
+    $<TARGET_FILE:throwing_select_scheduler_plugin>
     ${CMAKE_CURRENT_BINARY_DIR}/missing_scheduler_plugin${CMAKE_SHARED_LIBRARY_SUFFIX}
 )
 
