@@ -42,12 +42,16 @@ deterministic regression-coverage slices. Keep ThreadPool and demo mode deferred
 - Codex Security scan of P3 revision `e0d4ddd` completed with 0 reportable
   findings. CLI and scheduler-input issues were treated as reliability work,
   not security findings.
+- Owner authorized P4 branch publication. P4 was committed as
+  `59aa6f0c1f47b6c62a0b18117a351f9dd96f4af2` on
+  `codex/localaios-p4-reliability` and pushed. GitHub Actions run #9 passed
+  Linux clang-tidy/build/tests and Windows build/tests.
 
 ## Current Slice
 
-Local P4 implementation and review are complete. P4 remains uncommitted and
-unpublished until the owner authorizes a P4 branch and push for hosted CI.
-See `HANDOFF.md` for the gated next task.
+P4 implementation, local review, publication, and hosted CI are complete for
+commit `59aa6f0c1f47b6c62a0b18117a351f9dd96f4af2`. No PR has been created and
+the branch has not been merged. See `HANDOFF.md` for follow-up planning.
 
 ## Role Assignments
 
@@ -59,13 +63,12 @@ See `HANDOFF.md` for the gated next task.
 - QA: reviewed the sleep boundaries and lifecycle tests; no open findings.
 - Security: P4 diff scan completed with 0 reportable findings across 15 changed
   text files; concurrent lifecycle semantics remain a product follow-up.
-- PM: local acceptance is complete; publication remains gated on owner approval.
+- PM: local and hosted acceptance gates passed; P4 remains an unmerged branch.
 
 ## Next Slices
 
-1. Obtain owner authorization before creating/publishing a P4 branch.
-2. If authorized, run the pre-commit hook and hosted Linux/Windows CI. Keep the
-   branch unmerged until separately authorized.
+1. Decide whether to open a draft PR for `codex/localaios-p4-reliability`.
+2. Keep the branch unmerged until separately authorized.
 
 ## Open Risks
 
@@ -74,8 +77,7 @@ See `HANDOFF.md` for the gated next task.
 - Local MSVC Release compilation failed because MSVC and MSYS UCRT headers were
   mixed. Hosted P3 Windows CI passed; local toolchain contamination remains
   unisolated.
-- Current P4 changes are uncommitted and unpublished. Do not commit or push
-  without an explicit owner request.
+- P4 is pushed but has no PR yet. No merge authorization has been given.
 
 ## Must Not Change
 
@@ -84,4 +86,4 @@ See `HANDOFF.md` for the gated next task.
 - Do not claim runtime plugins are sandboxed or able to stop a hung callback.
 - Do not edit `LocalAIOS/docs/project-plan.md` or
   `LocalAIOS/tools/__pycache__/`.
-- Do not commit or push without a new explicit owner request.
+- Do not merge without explicit owner authorization.

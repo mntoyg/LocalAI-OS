@@ -2,8 +2,7 @@
 
 ## Goal
 
-Prepare the verified P4 reliability changes for hosted Linux and Windows CI
-after the owner authorizes publication.
+Continue P4 after hosted CI passed for the published reliability branch.
 
 ## Read
 
@@ -14,13 +13,14 @@ after the owner authorizes publication.
 
 ## Change
 
-Only after explicit owner authorization, create or select a P4 branch, run the
-pre-commit hook, commit the approved changes, push that branch, and review the
-resulting GitHub Actions runs.
+The P4 implementation is committed and pushed on
+`codex/localaios-p4-reliability`. GitHub Actions run #9 passed Linux
+clang-tidy/build/tests and Windows build/tests. No PR has been created. If the
+owner requests a PR, open it as draft and leave it unmerged unless separately
+authorized.
 
 ## Must not change
 
-- Do not commit or push before explicit owner authorization for P4.
 - Do not merge or force-push.
 - Do not edit owner-untracked `LocalAIOS/docs/project-plan.md` or
   `LocalAIOS/tools/__pycache__/`.
@@ -29,11 +29,10 @@ resulting GitHub Actions runs.
 
 ## Acceptance tests
 
-- Hook passes on the exact staged P4 snapshot.
-- Hosted Linux lint/build/tests and Windows build/tests pass on the pushed P4
-  head.
-- Report the exact commit and CI run results. Leave the PR unmerged unless the
-  owner separately authorizes merge.
+- Published commit `59aa6f0c1f47b6c62a0b18117a351f9dd96f4af2` passes Linux and
+  Windows GitHub Actions.
+- Report the exact commit and CI run results. Leave the branch unmerged unless
+  the owner separately authorizes merge.
 
 ## Out of scope
 
