@@ -29,18 +29,44 @@ Working today:
   - `MemoryManager` — the kernel-facing facade, the only layer that locks
   Killing a task reclaims everything it held.
 - **CLI** — command parsing, `ps | grep <keyword>`, mutex-guarded console output
+- **Startup configuration** — validated `config/system.yaml` settings for
+  scheduler policy and plugin path, with `--config` and legacy plugin overrides
 - **Logger / Console** — timestamped logging, shared `gConsoleMutex` so the
   scheduler thread and the prompt don't interleave
 
-Policy selection is currently an in-process scheduler constructor option.
-Startup selection through `config/system.yaml` is planned for P3. Until then,
-an ABI V1 scheduler plugin can be selected at startup with
-`--scheduler-plugin <library-path>`.
+Startup reads `config/system.yaml` relative to the current working directory
+when the file exists. If it is absent, CFS-lite remains the default. Use
+`--config <path>` to select an explicit config file. The supported YAML schema
+contains `scheduler.policy` (`CFS_LITE`, `FIFO`, `PRIORITY`, or `AI_ADAPTIVE`)
+and `scheduler.plugin_path`. Relative YAML plugin paths are resolved from the
+config file's directory. A plugin path without a policy selects
+`AI_ADAPTIVE`. A plugin path combined with another explicit policy is rejected.
+Quote plugin paths that could otherwise parse as a YAML boolean, number, or null.
+
+The legacy `--scheduler-plugin <library-path>` option remains available. It
+selects `AI_ADAPTIVE`, overrides YAML scheduler selection and plugin path, and
+resolves relative paths from the current working directory. If the selected
+plugin cannot load, the scheduler uses the P2 CFS-lite fallback. Malformed YAML,
+unknown keys, wrong types, unsupported policies, and a missing explicit config
+file fail startup with an error.
+
+Example `config/system.yaml`:
+
+```yaml
+scheduler:
+  policy: CFS_LITE
+```
+
+To load an ABI V1 plugin from YAML, set `scheduler.plugin_path`. Use
+`--config path/to/system.yaml` to choose another config file, or pass
+`--scheduler-plugin path/to/plugin.dll` to override the configured policy and
+plugin path.
 
 Current tests cover memory management, scheduler selection, scheduling
-policies, and plugin loading. CLI and config parsing do not have tests yet.
+policies, plugin loading, configuration validation, CLI option parsing, and
+startup precedence/fallback.
 
-`Config`, `ThreadPool`, and demo mode are not implemented yet.
+`ThreadPool` and demo mode are not implemented yet.
 
 Runtime plugins use the versioned C ABI in `include/plugin/PluginApi.h`. The
 host passes a read-only snapshot of READY candidates containing PID, priority,
@@ -73,7 +99,14 @@ LocalAIOS/
 
 ## Build
 
-Requires CMake 3.10+ and a C++17 compiler (developed with MinGW-w64 / MSYS2 UCRT64).
+Requires CMake 3.10+, a C++17 compiler, and yaml-cpp 0.9.0. The repository's
+`vcpkg.json` pins the dependency baseline for CI. Local CMake builds must make
+the yaml-cpp CMake package visible to `find_package`.
+
+For MSYS2 UCRT64, install the verified package with
+`pacman -S --needed mingw-w64-ucrt-x86_64-yaml-cpp`. For a local vcpkg build,
+configure with
+`-DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"`.
 
 ```bash
 cd LocalAIOS
@@ -82,13 +115,11 @@ cmake --build build
 ./build/LocalAIOS
 ```
 
-Tests use no external framework. `cmake --build build` also produces
-`memory_test`, `scheduler_v2_test`, and `policy_test`; run them directly or
-through ctest:
+Tests use no external framework. CTest covers memory, scheduler selection,
+policies, plugin loading, config validation, CLI parsing, and startup behavior:
 
 ```bash
-./build/memory_test      # 43 checks over the allocator, sandbox and manager
-ctest --test-dir build
+ctest --test-dir build --output-on-failure
 ```
 
 The repository also provides a local pre-commit hook and GitHub Actions quality
@@ -137,5 +168,6 @@ tools on different platforms don't produce whole-file diffs.
 1. ~~Fill in the memory subsystem (allocator, sandboxed regions)~~ done
 2. ~~Add selectable CFS-lite, FIFO, and PRIORITY policies to `SchedulerV2`~~ done
 3. ~~Load ABI V1 scheduler plugins at runtime through `PluginLoader`~~ done
-4. Wire `config/system.yaml` into `Config`
-5. Add tests for CLI behavior and config parsing
+4. ~~Wire `config/system.yaml` into `Config` and test CLI/config behavior~~ done
+5. Prioritize reliability and regression coverage for scheduler, config, and
+   plugins; keep ThreadPool and demo mode outside the near-term roadmap

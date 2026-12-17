@@ -9,6 +9,8 @@ The C++17 simulator is under `LocalAIOS/`.
 - `src/core/SchedulerPolicy.cpp` implements in-process selection policies.
 - `src/plugin/PluginLoader.cpp` adapts the runtime C ABI to the selection
   policy interface and owns the dynamic-library handle.
+- `src/utils/Config.cpp` validates `config/system.yaml` and merges startup CLI
+  overrides before `main.cpp` constructs the kernel.
 - `src/memory/` implements allocation, sandbox ownership checks, and the
   memory-manager facade.
 - `src/cli/CLI.cpp` handles interactive commands.

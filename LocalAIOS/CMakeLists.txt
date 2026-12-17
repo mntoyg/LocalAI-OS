@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 17)
 
 include_directories(include)
 
+find_package(yaml-cpp CONFIG REQUIRED)
+
 add_executable(LocalAIOS
     main.cpp
     src/cli/CLI.cpp
@@ -13,6 +15,7 @@ add_executable(LocalAIOS
     src/core/SchedulerV2.cpp
     src/core/Task.cpp
     src/plugin/PluginLoader.cpp
+    src/utils/Config.cpp
     src/memory/Allocator.cpp
     src/memory/Sandbox.cpp
     src/memory/MemoryManager.cpp
@@ -20,7 +23,7 @@ add_executable(LocalAIOS
     src/utils/Console.cpp
     src/kernel/Syscall.cpp
 )
-target_link_libraries(LocalAIOS PRIVATE ${CMAKE_DL_LIBS})
+target_link_libraries(LocalAIOS PRIVATE ${CMAKE_DL_LIBS} yaml-cpp::yaml-cpp)
 
 # Standalone unit tests, no external framework.
 enable_testing()
@@ -100,4 +103,26 @@ add_test(NAME plugin_loader COMMAND plugin_loader_test
     $<TARGET_FILE:short_api_scheduler_plugin>
     $<TARGET_FILE:missing_callback_scheduler_plugin>
     ${CMAKE_CURRENT_BINARY_DIR}/missing_scheduler_plugin${CMAKE_SHARED_LIBRARY_SUFFIX}
+)
+
+add_executable(config_test
+    tests/config_test.cpp
+    src/utils/Config.cpp
+)
+target_include_directories(config_test PRIVATE include)
+target_link_libraries(config_test PRIVATE yaml-cpp::yaml-cpp)
+add_test(NAME config COMMAND config_test)
+
+add_executable(cli_test
+    tests/cli_test.cpp
+    src/utils/Config.cpp
+)
+target_include_directories(cli_test PRIVATE include)
+target_link_libraries(cli_test PRIVATE yaml-cpp::yaml-cpp)
+add_test(NAME cli COMMAND cli_test)
+
+add_test(NAME startup_cli COMMAND ${CMAKE_COMMAND}
+    -DLOCALAIOS_APP=$<TARGET_FILE:LocalAIOS>
+    -DTEST_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/startup-cli-test
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/startup_cli_test.cmake
 )
