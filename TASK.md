@@ -55,9 +55,10 @@ deterministic regression-coverage slices. Keep ThreadPool and demo mode deferred
 
 P4 has a draft PR and passing hosted CI. P5 lifecycle changes were committed
 and pushed as `2e03d568a96054d00b091dbc144374bff21324fc` on
-`codex/localaios-p5-serialized-lifecycle`. Run #12 passed Linux and exposed an
-MSVC test-lambda capture error; the capture fix passes focused MinGW tests and
-is awaiting hosted CI.
+`codex/localaios-p5-serialized-lifecycle`. The follow-up capture fix is
+`8f7adae935fe28eba1e2a3b0bdf25a4ea3835ffe`. GitHub Actions run #12 exposed an
+MSVC test-lambda capture error and run #13 passed Linux clang-tidy/build/tests
+and Windows build/tests.
 
 ## Role Assignments
 
@@ -67,17 +68,17 @@ is awaiting hosted CI.
   transitions. Destruction concurrent with method calls remains unsupported.
 - Config/CLI: no changes in P5.
 - QA: test-first reproduced `terminate called without an active exception` on
-  concurrent starts before the fix. Full default and Release CTest passed 7/7
-  before the MSVC capture correction; focused scheduler tests pass after it.
-- Security: reviewed lifecycle lock order and join-before-plugin-destruction;
-  no issue found in the current diff. Full independent security scan pending.
-- PM: P4 draft PR #3 is open. P5 commit is pushed and the compile fix awaits CI.
+  concurrent starts before the fix. The follow-up commit's pre-commit hook
+  passed clang-tidy, build, and CTest 7/7.
+- Security: manual review checked lifecycle lock order and join-before-plugin-
+  destruction with no issue found. The automated diff scan was canceled before
+  review because its inventory included owner-untracked project-plan.md.
+- PM: P4 draft PR #3 is open. P5 run #13 passed Linux and Windows CI.
 
 ## Next Slices
 
-1. Commit and push the MSVC lambda-capture fix, then verify hosted Linux and
-   Windows CI.
-2. Keep P4 PR #3 unmerged until separately authorized.
+1. Decide whether to open a draft PR for P5, keeping it separate from P4 PR #3.
+2. Keep both branches unmerged until separately authorized.
 
 ## Open Risks
 
@@ -85,8 +86,9 @@ is awaiting hosted CI.
 - Local MSVC Release compilation failed because MSVC and MSYS UCRT headers were
   mixed. Hosted P3/P4 Windows CI passed; local toolchain contamination remains
   unisolated.
-- P5 follow-up lambda-capture fix is local and not yet committed. P4 PR #3 is
-  draft and unmerged.
+- The P5 security diff scan was canceled before review because its inventory
+  included owner-untracked `LocalAIOS/docs/project-plan.md`; manual review found
+  no issue, and no automated security result is claimed.
 
 ## Must Not Change
 

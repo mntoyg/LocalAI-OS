@@ -21,8 +21,10 @@ Owner approved serialized concurrent start/stop behavior. P5 was committed as
 `codex/localaios-p5-serialized-lifecycle`. GitHub Actions run #12 passed Linux
 and failed Windows compilation because MSVC requires explicit lambda capture
 of `startCallers`. The local follow-up captures it explicitly and passes the
-focused MinGW default and Release tests. The P4 draft PR #3 is separate and
-includes the P3 config prerequisite because P3 has not been merged.
+focused MinGW default and Release tests. Follow-up commit
+`8f7adae935fe28eba1e2a3b0bdf25a4ea3835ffe` passed GitHub Actions run #13 on
+Linux and Windows. The P4 draft PR #3 is separate and includes the P3 config
+prerequisite because P3 has not been merged.
 
 ## Must not change
 
@@ -37,7 +39,7 @@ includes the P3 config prerequisite because P3 has not been merged.
 - Concurrent start/start, stop/stop, and mixed start/stop tests pass.
 - Default and Release builds and full CTest pass; clang-tidy exits 0.
 - Review the full diff and preserve the no-worker `stop()` behavior.
-- Verify the MSVC compile fix in GitHub Actions. Keep P4 unmerged.
+- Decide separately whether to open a P5 draft PR. Keep both branches unmerged.
 
 ## Out of scope
 
