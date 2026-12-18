@@ -9,6 +9,7 @@
 #include <sstream>
 #include <vector>
 #include <stdexcept>
+#include <limits>
 
 // ---------- utils ----------
 static std::string trim(std::string s)
@@ -46,6 +47,36 @@ static bool parseNumber(const std::string& text, long& out)
 static bool parseNonNegative(const std::string& text, long& out)
 {
     return parseNumber(text, out) && out >= 0;
+}
+
+static bool parseNonNegativeInt(const std::string& text, int& out)
+{
+    try
+    {
+        std::size_t consumed = 0;
+        const long long value = std::stoll(text, &consumed, 0);
+        if (consumed != text.size() || value < 0 ||
+            value > std::numeric_limits<int>::max())
+            return false;
+
+        out = static_cast<int>(value);
+        return true;
+    }
+    catch (const std::exception&)
+    {
+        return false;
+    }
+}
+
+static bool parseTaskId(const std::string& text, int& out)
+{
+    return parseNonNegativeInt(text, out);
+}
+
+static std::string taskIdRangeError(const std::string& command)
+{
+    return command + ": pid must be between 0 and " +
+           std::to_string(std::numeric_limits<int>::max());
 }
 
 static void showHelp()
@@ -86,7 +117,11 @@ void runCLI(Kernel& kernel)
         }
 
         std::string line;
-        std::getline(std::cin, line);
+        if (!std::getline(std::cin, line))
+        {
+            kernel.stopScheduler();
+            return;
+        }
 
         line = trim(line);
 
@@ -163,13 +198,19 @@ void runCLI(Kernel& kernel)
                 continue;
             }
 
-            long pid = 0;
-            long ticks = 0;
+            int pid = 0;
+            int ticks = 0;
 
-            if (!parseNonNegative(tokens[1], pid) ||
-                !parseNonNegative(tokens[2], ticks))
+            if (!parseTaskId(tokens[1], pid))
             {
-                std::cout << "sleep: pid and ticks must be numbers\n";
+                std::cout << taskIdRangeError("sleep") << '\n';
+                continue;
+            }
+
+            if (!parseNonNegativeInt(tokens[2], ticks) || ticks < 1)
+            {
+                std::cout << "sleep: ticks must be between 1 and "
+                          << std::numeric_limits<int>::max() << '\n';
                 continue;
             }
 
@@ -185,11 +226,11 @@ void runCLI(Kernel& kernel)
                 continue;
             }
 
-            long pid = 0;
+            int pid = 0;
 
-            if (!parseNonNegative(tokens[1], pid))
+            if (!parseTaskId(tokens[1], pid))
             {
-                std::cout << "wake: pid must be a number\n";
+                std::cout << taskIdRangeError("wake") << '\n';
                 continue;
             }
 
@@ -203,11 +244,11 @@ void runCLI(Kernel& kernel)
 
             if (forced || tokens.size() == 2)
             {
-                long pid = 0;
+                int pid = 0;
 
-                if (!parseNonNegative(tokens[forced ? 2 : 1], pid))
+                if (!parseTaskId(tokens[forced ? 2 : 1], pid))
                 {
-                    std::cout << "kill: pid must be a number\n";
+                    std::cout << taskIdRangeError("kill") << '\n';
                     continue;
                 }
 
@@ -233,12 +274,22 @@ void runCLI(Kernel& kernel)
         // ---------- alloc ----------
         else if (cmd == "alloc")
         {
-            long pid = 0;
+            int pid = 0;
             long bytes = 0;
 
-            if (tokens.size() != 3 ||
-                !parseNonNegative(tokens[1], pid) ||
-                !parseNonNegative(tokens[2], bytes))
+            if (tokens.size() != 3)
+            {
+                std::cout << "Usage: alloc <pid> <bytes>\n";
+                continue;
+            }
+
+            if (!parseTaskId(tokens[1], pid))
+            {
+                std::cout << taskIdRangeError("alloc") << '\n';
+                continue;
+            }
+
+            if (!parseNonNegative(tokens[2], bytes))
             {
                 std::cout << "Usage: alloc <pid> <bytes>\n";
                 continue;
@@ -250,12 +301,22 @@ void runCLI(Kernel& kernel)
         // ---------- free ----------
         else if (cmd == "free")
         {
-            long pid = 0;
+            int pid = 0;
             long addr = 0;
 
-            if (tokens.size() != 3 ||
-                !parseNonNegative(tokens[1], pid) ||
-                !parseNonNegative(tokens[2], addr))
+            if (tokens.size() != 3)
+            {
+                std::cout << "Usage: free <pid> <addr>\n";
+                continue;
+            }
+
+            if (!parseTaskId(tokens[1], pid))
+            {
+                std::cout << taskIdRangeError("free") << '\n';
+                continue;
+            }
+
+            if (!parseNonNegative(tokens[2], addr))
             {
                 std::cout << "Usage: free <pid> <addr>\n";
                 continue;
@@ -267,13 +328,23 @@ void runCLI(Kernel& kernel)
         // ---------- touch (sandbox access check) ----------
         else if (cmd == "touch")
         {
-            long pid = 0;
+            int pid = 0;
             long addr = 0;
             long bytes = 0;
 
-            if (tokens.size() != 4 ||
-                !parseNonNegative(tokens[1], pid) ||
-                !parseNonNegative(tokens[2], addr) ||
+            if (tokens.size() != 4)
+            {
+                std::cout << "Usage: touch <pid> <addr> <bytes>\n";
+                continue;
+            }
+
+            if (!parseTaskId(tokens[1], pid))
+            {
+                std::cout << taskIdRangeError("touch") << '\n';
+                continue;
+            }
+
+            if (!parseNonNegative(tokens[2], addr) ||
                 !parseNonNegative(tokens[3], bytes))
             {
                 std::cout << "Usage: touch <pid> <addr> <bytes>\n";
@@ -286,12 +357,22 @@ void runCLI(Kernel& kernel)
         // ---------- quota ----------
         else if (cmd == "quota")
         {
-            long pid = 0;
+            int pid = 0;
             long bytes = 0;
 
-            if (tokens.size() != 3 ||
-                !parseNonNegative(tokens[1], pid) ||
-                !parseNonNegative(tokens[2], bytes))
+            if (tokens.size() != 3)
+            {
+                std::cout << "Usage: quota <pid> <bytes>\n";
+                continue;
+            }
+
+            if (!parseTaskId(tokens[1], pid))
+            {
+                std::cout << taskIdRangeError("quota") << '\n';
+                continue;
+            }
+
+            if (!parseNonNegative(tokens[2], bytes))
             {
                 std::cout << "Usage: quota <pid> <bytes>\n";
                 continue;

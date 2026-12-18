@@ -4,6 +4,10 @@
 
 **P2 status:** Approved by the project owner on 2026-12-16.
 
+**P3 status:** Approved by the project owner on 2026-12-17.
+
+**P4 scope:** Approved by the project owner on 2026-12-17.
+
 - Keep `SchedulerV2` as the application's active scheduler.
 - Keep CFS-lite as the default policy and preserve its current lowest-`vruntime` selection and insertion-order tie break.
 - The initial policy set is CFS-lite, FIFO, and PRIORITY.
@@ -22,7 +26,35 @@
 - Plugin loading occurs during scheduler construction. The plugin instance and library remain alive until scheduler shutdown, with the instance destroyed before the library is unloaded. Hot reload is out of scope.
 - Load, initialization, callback, and invalid-index failures use CFS-lite for the rest of that scheduler's lifetime.
 - Plugins execute in-process and are trusted code. Callbacks must return promptly and must not throw across the ABI. Process isolation and hard callback timeouts are out of scope.
-- The CLI selects a plugin with `--scheduler-plugin <library-path>` until P3 config startup wiring is implemented.
+- The legacy `--scheduler-plugin <library-path>` selects an ABI V1 plugin at
+  startup and remains available alongside YAML configuration.
+
+## P3 startup configuration decisions
+
+- Auto-load `config/system.yaml` relative to the current working directory. If
+  this implicit file is absent, retain the existing CFS-lite defaults. A missing
+  file passed through `--config <path>` is an error.
+- Support only `scheduler.policy` and `scheduler.plugin_path`. Policy values are
+  `CFS_LITE`, `FIFO`, `PRIORITY`, and `AI_ADAPTIVE`. Scheduler timing remains at
+  10 ticks and 800 ms.
+- A plugin path without a policy selects `AI_ADAPTIVE`. A plugin path combined
+  with an explicit non-`AI_ADAPTIVE` policy is invalid. `AI_ADAPTIVE` requires a
+  plugin path.
+- Relative plugin paths in YAML are resolved from the config file's directory.
+  The legacy `--scheduler-plugin <library-path>` option overrides YAML policy
+  and path, selects `AI_ADAPTIVE`, and resolves relative paths from the current
+  working directory.
+- Reject malformed YAML, unknown keys, wrong value types, and unsupported
+  policies with actionable errors. Plugin load failure uses the existing
+  deterministic CFS-lite fallback.
+
+## P4 near-term scope
+
+- Keep ThreadPool and demo mode outside the near-term roadmap.
+- Prioritize reliability and regression coverage for the scheduler, startup
+  configuration, and runtime plugin integration.
+- Revisit ThreadPool or demo scope only after the owner explicitly reopens the
+  decision.
 
 Details and the API lifecycle are documented in `docs/plugin-abi.md`.
 

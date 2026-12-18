@@ -8,6 +8,8 @@
 class Kernel {
 public:
     Kernel();
+    explicit Kernel(SchedulerPolicy policy);
+    Kernel(SchedulerPolicy policy, const std::string& schedulerPluginPath);
     explicit Kernel(const std::string& schedulerPluginPath);
     ~Kernel();  // ✅ สำคัญมาก (แก้ error destructor)
 

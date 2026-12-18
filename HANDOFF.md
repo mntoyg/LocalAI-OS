@@ -2,44 +2,39 @@
 
 ## Goal
 
-Finish the P2 runtime scheduler plugin slice on the current feature branch.
+Continue P4 after hosted CI passed for the published reliability branch.
 
 ## Read
 
-- `AGENTS.md`
-- `LocalAIOS/docs/design-decisions.md`
-- `LocalAIOS/docs/plugin-abi.md`
-- `LocalAIOS/include/plugin/PluginApi.h`
-- `LocalAIOS/src/plugin/PluginLoader.cpp`
+- `AGENTS.md` and `LocalAIOS/AGENTS.md`
+- `git status --short`, `git diff --stat`, and the complete P4 diff
+- `TASK.md` and the latest P4 entries in `PROGRESS.md`
+- `.githooks/pre-commit` and `.github/workflows/ci.yml`
 
 ## Change
 
-Complete review and verification for ABI V1, dynamic loading, fallback, sample
-plugin startup, and plugin-instance destruction.
+The P4 implementation is committed and pushed on
+`codex/localaios-p4-reliability`. GitHub Actions run #9 passed Linux
+clang-tidy/build/tests and Windows build/tests. No PR has been created. If the
+owner requests a PR, open it as draft and leave it unmerged unless separately
+authorized.
 
 ## Must not change
 
-- Do not edit the owner's untracked `LocalAIOS/docs/project-plan.md` or
+- Do not merge or force-push.
+- Do not edit owner-untracked `LocalAIOS/docs/project-plan.md` or
   `LocalAIOS/tools/__pycache__/`.
-- Do not alter the default CFS-lite policy or merge the stacked branch.
-- The owner approved pushing this feature branch and opening a draft PR for
-  Linux CI. Do not merge that PR.
+- Preserve C++17, CLI/config contracts, scheduler timing/policies, and plugin
+  ABI/fallback behavior.
 
-## Steps and acceptance tests
+## Acceptance tests
 
-1. Review every changed hunk and the plugin ABI trust boundary.
-2. Build all targets with MinGW and MSVC Release.
-3. Pass CTest in both build directories, including ABI rejection, missing
-   entry point, load failure, invalid index fallback, and instance destruction.
-4. Run clang-tidy and `git diff --check`.
-5. Record Linux CI evidence in `PROGRESS.md`. Keep the PR draft and do not merge
-   either stacked PR without owner approval.
-
-## Edge cases
-
-Empty candidate lists, invalid ABI version or descriptor, absent callbacks,
-failed initialization, callback failure, invalid index, and loader destruction.
+- Published commit `59aa6f0c1f47b6c62a0b18117a351f9dd96f4af2` passes Linux and
+  Windows GitHub Actions.
+- Report the exact commit and CI run results. Leave the branch unmerged unless
+  the owner separately authorizes merge.
 
 ## Out of scope
 
-Hot reload, config-file wiring, plugin sandboxing, and callback timeouts.
+Changing the concurrency contract, redesigning scheduler synchronization, and
+merging the P4 branch.

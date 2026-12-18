@@ -313,6 +313,9 @@ void SchedulerV2::tickAllLocked()
 
 bool SchedulerV2::sleepTask(int pid, int ticks)
 {
+    if (ticks < 1)
+        return false;
+
     std::lock_guard<std::mutex> lock(mtx);
 
     for (size_t i = 0; i < tasks.size(); ++i)

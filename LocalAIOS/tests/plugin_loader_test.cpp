@@ -134,12 +134,24 @@ void checkCfsFallback(PluginLoader& loader, const std::string& message)
     check(selected && *selected == 0, message);
 }
 
+void testSelectionCallbackFailureFallsBack(const char* libraryPath,
+                                          const std::string& failure)
+{
+    PluginLoader loader(libraryPath);
+    check(loader.isLoaded(), failure + " plugin should load before selection");
+
+    checkCfsFallback(loader, failure + " should select through CFS-lite");
+    check(!loader.isLoaded(), failure + " should disable the plugin");
+    checkCfsFallback(loader, failure + " should keep using CFS-lite afterward");
+    check(!loader.isLoaded(), failure + " should remain disabled afterward");
+}
+
 } // namespace
 
 int main(int argc, char** argv)
 {
-    check(argc == 9, "plugin test requires seven plugin paths and a missing path");
-    if (argc != 9)
+    check(argc == 11, "plugin test requires nine plugin paths and a missing path");
+    if (argc != 11)
         return EXIT_FAILURE;
 
     testSchedulerUsesPluginAndFallsBack(argv);
@@ -183,7 +195,7 @@ int main(int argc, char** argv)
     }
 
     {
-        PluginLoader loader(argv[8]);
+        PluginLoader loader(argv[10]);
         check(!loader.isLoaded(), "missing plugin library should be rejected");
         checkCfsFallback(loader, "missing plugin library should fall back to CFS-lite");
     }
@@ -199,6 +211,9 @@ int main(int argc, char** argv)
         check(!loader.isLoaded(), "missing required callbacks should be rejected");
         checkCfsFallback(loader, "missing callbacks should fall back to CFS-lite");
     }
+
+    testSelectionCallbackFailureFallsBack(argv[8], "nonzero callback status");
+    testSelectionCallbackFailureFallsBack(argv[9], "thrown callback exception");
 
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

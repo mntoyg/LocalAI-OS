@@ -13,10 +13,18 @@ Kernel::Kernel() : bootTime(0) {
     initialize();
 }
 
-Kernel::Kernel(const std::string& schedulerPluginPath)
-    : scheduler(SchedulerPolicy::AI_ADAPTIVE, schedulerPluginPath), bootTime(0) {
+Kernel::Kernel(SchedulerPolicy policy)
+    : scheduler(policy), bootTime(0) {
     initialize();
 }
+
+Kernel::Kernel(SchedulerPolicy policy, const std::string& schedulerPluginPath)
+    : scheduler(policy, schedulerPluginPath), bootTime(0) {
+    initialize();
+}
+
+Kernel::Kernel(const std::string& schedulerPluginPath)
+    : Kernel(SchedulerPolicy::AI_ADAPTIVE, schedulerPluginPath) {}
 
 void Kernel::initialize() {
     std::cout << "System booting...\n";

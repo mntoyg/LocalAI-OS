@@ -5,6 +5,7 @@
 #include <sstream>
 #include <streambuf>
 #include <string>
+#include <mutex>
 
 class CoutCapture {
 private:
@@ -16,6 +17,57 @@ public:
         : original(std::cout.rdbuf(output.rdbuf())) {}
 
     ~CoutCapture()
+    {
+        std::cout.rdbuf(original);
+    }
+
+    std::string str() const
+    {
+        return output.str();
+    }
+};
+
+class SynchronizedStringBuffer : public std::streambuf {
+private:
+    mutable std::mutex mutex;
+    std::string output;
+
+protected:
+    int_type overflow(int_type character) override
+    {
+        if (traits_type::eq_int_type(character, traits_type::eof()))
+            return traits_type::not_eof(character);
+
+        std::lock_guard<std::mutex> lock(mutex);
+        output.push_back(traits_type::to_char_type(character));
+        return character;
+    }
+
+    std::streamsize xsputn(const char* data, std::streamsize size) override
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        output.append(data, static_cast<std::size_t>(size));
+        return size;
+    }
+
+public:
+    std::string str() const
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        return output;
+    }
+};
+
+class ConcurrentCoutCapture {
+private:
+    SynchronizedStringBuffer output;
+    std::streambuf* original;
+
+public:
+    ConcurrentCoutCapture()
+        : original(std::cout.rdbuf(&output)) {}
+
+    ~ConcurrentCoutCapture()
     {
         std::cout.rdbuf(original);
     }
@@ -161,6 +213,51 @@ void testNonReadyTasksAreNotSelected()
           "a terminated task should not be selected");
 }
 
+void testSequentialSchedulerLifecycle()
+{
+    SchedulerV2 scheduler;
+    ConcurrentCoutCapture output;
+
+    check(!scheduler.isRunning(),
+          "a new scheduler should begin stopped");
+
+    scheduler.start();
+    check(scheduler.isRunning(),
+          "start() should transition a stopped scheduler to running");
+
+    scheduler.start();
+    check(scheduler.isRunning(),
+          "a sequential duplicate start should leave the scheduler running");
+    check(output.str().find("Scheduler is already running") != std::string::npos,
+          "a sequential duplicate start should report that it was ignored");
+
+    scheduler.stop();
+    check(!scheduler.isRunning(),
+          "stop() should transition a running scheduler to stopped");
+
+    scheduler.stop();
+    check(!scheduler.isRunning(),
+          "a repeated stop should leave the scheduler stopped");
+
+    scheduler.start();
+    check(scheduler.isRunning(),
+          "a stopped scheduler should be startable again");
+
+    scheduler.stop();
+    check(!scheduler.isRunning(),
+          "the restarted scheduler should stop cleanly");
+}
+
+void testDestroyingRunningSchedulerJoinsWorker()
+{
+    {
+        SchedulerV2 scheduler;
+        scheduler.start();
+        check(scheduler.isRunning(),
+              "the scheduler should be running before destruction");
+    }
+}
+
 int main()
 {
     testSelectsLowestVruntime();
@@ -168,5 +265,7 @@ int main()
     testTiesUseCurrentVectorOrder();
     testEmptySchedulerHasNoRunningTask();
     testNonReadyTasksAreNotSelected();
+    testSequentialSchedulerLifecycle();
+    testDestroyingRunningSchedulerJoinsWorker();
     return 0;
 }
