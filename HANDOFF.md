@@ -2,25 +2,29 @@
 
 ## Goal
 
-Continue P4 after hosted CI passed for the published reliability branch.
+Serialize concurrent `SchedulerV2::start()` and `stop()` calls while preserving
+existing sequential behavior and plugin lifetime ordering.
 
 ## Read
 
 - `AGENTS.md` and `LocalAIOS/AGENTS.md`
-- `git status --short`, `git diff --stat`, and the complete P4 diff
-- `TASK.md` and the latest P4 entries in `PROGRESS.md`
-- `.githooks/pre-commit` and `.github/workflows/ci.yml`
+- `git status --short`, `git diff --stat`, and the complete lifecycle diff
+- `TASK.md`, the latest P5 entry in `PROGRESS.md`, and
+  `LocalAIOS/docs/design-decisions.md`
+- `LocalAIOS/include/core/SchedulerV2.h`, `LocalAIOS/src/core/SchedulerV2.cpp`,
+  and `LocalAIOS/tests/scheduler_v2_test.cpp`
 
 ## Change
 
-The P4 implementation is committed and pushed on
-`codex/localaios-p4-reliability`. GitHub Actions run #9 passed Linux
-clang-tidy/build/tests and Windows build/tests. No PR has been created. If the
-owner requests a PR, open it as draft and leave it unmerged unless separately
-authorized.
+Owner approved serialized concurrent start/stop behavior. A failing test was
+observed on the prior implementation, then lifecycle locking and concurrent
+tests were added on `codex/localaios-p5-serialized-lifecycle`. The P4 draft PR
+#3 is open against `main` and includes the P3 config prerequisite because P3
+has not been merged. Do not mix P5 changes into that PR.
 
 ## Must not change
 
+- Do not commit or push P5 without explicit owner authorization.
 - Do not merge or force-push.
 - Do not edit owner-untracked `LocalAIOS/docs/project-plan.md` or
   `LocalAIOS/tools/__pycache__/`.
@@ -29,12 +33,11 @@ authorized.
 
 ## Acceptance tests
 
-- Published commit `59aa6f0c1f47b6c62a0b18117a351f9dd96f4af2` passes Linux and
-  Windows GitHub Actions.
-- Report the exact commit and CI run results. Leave the branch unmerged unless
-  the owner separately authorizes merge.
+- Concurrent start/start, stop/stop, and mixed start/stop tests pass.
+- Default and Release builds and full CTest pass; clang-tidy exits 0.
+- Review the full diff and preserve the no-worker `stop()` behavior.
+- Obtain authorization before committing or publishing P5. Keep P4 unmerged.
 
 ## Out of scope
 
-Changing the concurrency contract, redesigning scheduler synchronization, and
-merging the P4 branch.
+Concurrent destruction with method calls and merging the P4 branch.

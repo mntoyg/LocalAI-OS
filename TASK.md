@@ -46,38 +46,44 @@ deterministic regression-coverage slices. Keep ThreadPool and demo mode deferred
   `59aa6f0c1f47b6c62a0b18117a351f9dd96f4af2` on
   `codex/localaios-p4-reliability` and pushed. GitHub Actions run #9 passed
   Linux clang-tidy/build/tests and Windows build/tests.
+- Owner approved concurrent `SchedulerV2::start()` and `stop()` calls being
+  serialized per instance. P4 draft PR #3 is open against `main`; it includes
+  the unmerged P3 configuration prerequisite. GitHub Actions run #11 passed on
+  the P4 head.
 
 ## Current Slice
 
-P4 implementation, local review, publication, and hosted CI are complete for
-commit `59aa6f0c1f47b6c62a0b18117a351f9dd96f4af2`. No PR has been created and
-the branch has not been merged. See `HANDOFF.md` for follow-up planning.
+P4 has a draft PR and passing hosted CI. P5 serialized lifecycle implementation
+and local gates are complete on `codex/localaios-p5-serialized-lifecycle` but
+remain uncommitted and unpublished. See `HANDOFF.md` for review and
+authorization requirements.
 
 ## Role Assignments
 
-- Architect: preserved existing contracts and separated reliability behavior
-  into reviewable slices.
-- Scheduler/Plugin: added callback failure coverage, sleep-bound validation,
-  and sequential lifecycle characterization without changing synchronization.
-- Config/CLI: added EOF cleanup and checked task-ID/sleep-tick parsing.
-- QA: reviewed the sleep boundaries and lifecycle tests; no open findings.
-- Security: P4 diff scan completed with 0 reportable findings across 15 changed
-  text files; concurrent lifecycle semantics remain a product follow-up.
-- PM: local and hosted acceptance gates passed; P4 remains an unmerged branch.
+- Architect: retained CFS-lite, policy, timing, and plugin ABI contracts. The
+  owner approved serialized concurrent start/stop calls.
+- Scheduler/Plugin: added a lifecycle mutex for worker creation, join, and
+  transitions. Destruction concurrent with method calls remains unsupported.
+- Config/CLI: no changes in P5.
+- QA: test-first reproduced `terminate called without an active exception` on
+  concurrent starts before the fix. Default and Release CTest now pass 7/7.
+- Security: reviewed lifecycle lock order and join-before-plugin-destruction;
+  no issue found in the current diff. Full independent security scan pending.
+- PM: P4 draft PR #3 is open. P5 local implementation is not published.
 
 ## Next Slices
 
-1. Decide whether to open a draft PR for `codex/localaios-p4-reliability`.
-2. Keep the branch unmerged until separately authorized.
+1. Complete final diff and security review for P5.
+2. Obtain explicit owner authorization before commit and push.
+3. Keep P4 PR #3 unmerged until separately authorized.
 
 ## Open Risks
 
-- Concurrent start/stop support has no approved public contract. Do not change
-  synchronization or promise that behavior in this slice.
+- Concurrent destruction with method calls remains unsupported.
 - Local MSVC Release compilation failed because MSVC and MSYS UCRT headers were
-  mixed. Hosted P3 Windows CI passed; local toolchain contamination remains
+  mixed. Hosted P3/P4 Windows CI passed; local toolchain contamination remains
   unisolated.
-- P4 is pushed but has no PR yet. No merge authorization has been given.
+- P5 has not been committed or pushed. P4 PR #3 is draft and unmerged.
 
 ## Must Not Change
 
@@ -86,4 +92,5 @@ the branch has not been merged. See `HANDOFF.md` for follow-up planning.
 - Do not claim runtime plugins are sandboxed or able to stop a hung callback.
 - Do not edit `LocalAIOS/docs/project-plan.md` or
   `LocalAIOS/tools/__pycache__/`.
+- Do not commit or push P5 without explicit owner authorization.
 - Do not merge without explicit owner authorization.

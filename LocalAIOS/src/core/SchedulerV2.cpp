@@ -8,7 +8,7 @@
 #include <thread>
 #include <chrono>
 
-// Lock order everywhere in this file: mtx -> gConsoleMutex. Never the reverse.
+// Lock order is lifecycleMutex -> mtx -> gConsoleMutex. Never acquire in reverse.
 
 SchedulerV2::SchedulerV2()
     : runningIndex(-1),
@@ -33,6 +33,7 @@ SchedulerV2::SchedulerV2(SchedulerPolicy policy, const std::string& pluginPath)
 
 SchedulerV2::~SchedulerV2()
 {
+    std::lock_guard<std::mutex> lifecycleLock(lifecycleMutex);
     running = false;
 
     if (schedulerThread.joinable())
@@ -62,8 +63,11 @@ std::string SchedulerV2::policyName() const
 
 void SchedulerV2::start()
 {
+    std::unique_lock<std::mutex> lifecycleLock(lifecycleMutex);
+
     if (running.load())
     {
+        lifecycleLock.unlock();
         std::lock_guard<std::mutex> lock(gConsoleMutex);
         std::cout << "[Kernel] Scheduler is already running.\n";
         return;
@@ -131,14 +135,15 @@ void SchedulerV2::start()
 
 void SchedulerV2::stop()
 {
-    if (!running.load())
-        return;
-
-    running = false;
+    std::lock_guard<std::mutex> lifecycleLock(lifecycleMutex);
+    const bool wasRunning = running.exchange(false);
 
     // Must not hold mtx here: the scheduler thread needs it to finish its tick.
     if (schedulerThread.joinable())
         schedulerThread.join();
+
+    if (!wasRunning)
+        return;
 
     std::lock_guard<std::mutex> lock(mtx);
     preemptCurrentLocked();

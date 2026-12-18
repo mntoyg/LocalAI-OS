@@ -56,6 +56,15 @@
 - Revisit ThreadPool or demo scope only after the owner explicitly reopens the
   decision.
 
+## P5 scheduler lifecycle decision
+
+- Concurrent calls to `SchedulerV2::start()` and `SchedulerV2::stop()` are
+  serialized for each scheduler instance. Duplicate starts while running leave
+  the existing worker active. Stop waits for the worker to finish before
+  returning. If start and stop race, whichever acquires the lifecycle lock
+  first runs first.
+- Destroying a scheduler concurrently with calls to its methods is unsupported.
+
 Details and the API lifecycle are documented in `docs/plugin-abi.md`.
 
 ## P1 acceptance
