@@ -50,6 +50,8 @@ deterministic regression-coverage slices. Keep ThreadPool and demo mode deferred
   serialized per instance. P4 draft PR #3 is open against `main`; it includes
   the unmerged P3 configuration prerequisite. GitHub Actions run #11 passed on
   the P4 head.
+- Added the verified `scheduler-lifecycle-concurrency` project skill under
+  `.claude/skills/` and mirrored it in ignored `.codex/skills/`.
 
 ## Current Slice
 
