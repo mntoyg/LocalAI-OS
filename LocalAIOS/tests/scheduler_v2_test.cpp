@@ -1,11 +1,15 @@
 #include "core/SchedulerV2.h"
 
+#include <condition_variable>
+#include <cstddef>
 #include <cstdlib>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 #include <streambuf>
 #include <string>
-#include <mutex>
+#include <thread>
+#include <vector>
 
 class CoutCapture {
 private:
@@ -75,6 +79,35 @@ public:
     std::string str() const
     {
         return output.str();
+    }
+};
+
+class ThreadGate {
+private:
+    std::mutex mutex;
+    std::condition_variable condition;
+    std::size_t waiting = 0;
+    const std::size_t participants;
+    bool released = false;
+
+public:
+    explicit ThreadGate(std::size_t participantCount)
+        : participants(participantCount) {}
+
+    void wait()
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        ++waiting;
+        condition.notify_all();
+        condition.wait(lock, [this]() { return released; });
+    }
+
+    void releaseWhenReady()
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        condition.wait(lock, [this]() { return waiting == participants; });
+        released = true;
+        condition.notify_all();
     }
 };
 
@@ -248,6 +281,21 @@ void testSequentialSchedulerLifecycle()
           "the restarted scheduler should stop cleanly");
 }
 
+void testStoppingStoppedSchedulerPreservesManualDispatch()
+{
+    SchedulerV2 scheduler;
+    scheduler.addTask(Task(1, "Manual", 1));
+    scheduler.next();
+
+    const std::string output = captureOutput([&]() {
+        scheduler.stop();
+        scheduler.top();
+    });
+    check(output.find("NAME     : Manual") != std::string::npos &&
+              output.find("STATE    : RUNNING") != std::string::npos,
+          "stop on a scheduler without a worker should preserve manual dispatch");
+}
+
 void testDestroyingRunningSchedulerJoinsWorker()
 {
     {
@@ -255,6 +303,105 @@ void testDestroyingRunningSchedulerJoinsWorker()
         scheduler.start();
         check(scheduler.isRunning(),
               "the scheduler should be running before destruction");
+    }
+}
+
+std::size_t countOccurrences(const std::string& text,
+                             const std::string& needle)
+{
+    std::size_t count = 0;
+    std::size_t position = 0;
+    while ((position = text.find(needle, position)) != std::string::npos)
+    {
+        ++count;
+        position += needle.size();
+    }
+    return count;
+}
+
+void testConcurrentStartsCreateOneWorker()
+{
+    constexpr std::size_t callerCount = 12;
+    constexpr int repetitions = 8;
+
+    ConcurrentCoutCapture output;
+    for (int repetition = 0; repetition < repetitions; ++repetition)
+    {
+        SchedulerV2 scheduler;
+        ThreadGate startGate(callerCount);
+        std::vector<std::thread> starters;
+        starters.reserve(callerCount);
+
+        for (std::size_t i = 0; i < callerCount; ++i)
+        {
+            starters.emplace_back([&scheduler, &startGate]() {
+                startGate.wait();
+                scheduler.start();
+            });
+        }
+
+        startGate.releaseWhenReady();
+        for (std::thread& starter : starters)
+            starter.join();
+
+        check(scheduler.isRunning(),
+              "concurrent starts should leave one scheduler worker running");
+
+        ThreadGate stopGate(callerCount);
+        std::vector<std::thread> stoppers;
+        stoppers.reserve(callerCount);
+        for (std::size_t i = 0; i < callerCount; ++i)
+        {
+            stoppers.emplace_back([&scheduler, &stopGate]() {
+                stopGate.wait();
+                scheduler.stop();
+            });
+        }
+        stopGate.releaseWhenReady();
+        for (std::thread& stopper : stoppers)
+            stopper.join();
+
+        check(!scheduler.isRunning(),
+              "concurrent stops should leave the scheduler stopped");
+    }
+
+    check(countOccurrences(output.str(), "[Scheduler] Finished execution") ==
+              repetitions,
+          "concurrent starts should create exactly one worker per scheduler");
+}
+
+void testConcurrentStartAndStopCallsSerialize()
+{
+    constexpr std::size_t callerCount = 12;
+    constexpr std::size_t startCallers = callerCount / 2;
+    constexpr int repetitions = 4;
+
+    for (int repetition = 0; repetition < repetitions; ++repetition)
+    {
+        SchedulerV2 scheduler;
+        scheduler.start();
+
+        ThreadGate gate(callerCount);
+        std::vector<std::thread> callers;
+        callers.reserve(callerCount);
+        for (std::size_t i = 0; i < callerCount; ++i)
+        {
+            callers.emplace_back([&scheduler, &gate, i, startCallers]() {
+                gate.wait();
+                if (i < startCallers)
+                    scheduler.start();
+                else
+                    scheduler.stop();
+            });
+        }
+
+        gate.releaseWhenReady();
+        for (std::thread& caller : callers)
+            caller.join();
+
+        scheduler.stop();
+        check(!scheduler.isRunning(),
+              "serialized concurrent start and stop calls should be stoppable");
     }
 }
 
@@ -266,6 +413,9 @@ int main()
     testEmptySchedulerHasNoRunningTask();
     testNonReadyTasksAreNotSelected();
     testSequentialSchedulerLifecycle();
+    testStoppingStoppedSchedulerPreservesManualDispatch();
     testDestroyingRunningSchedulerJoinsWorker();
+    testConcurrentStartsCreateOneWorker();
+    testConcurrentStartAndStopCallsSerialize();
     return 0;
 }

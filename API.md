@@ -22,3 +22,12 @@ resolves relative paths from the current working directory. A missing implicit
 default config retains CFS-lite. Missing explicit files, malformed YAML,
 unknown keys, wrong types, and unsupported policies fail startup with an error.
 If a configured plugin cannot load, the P2 CFS-lite fallback remains active.
+
+## Scheduler lifecycle
+
+Concurrent calls to `SchedulerV2::start()` and `SchedulerV2::stop()` are
+serialized per scheduler instance. A duplicate start while the worker is
+running leaves that worker active. A stop call waits for the worker to finish
+before it returns. If start and stop overlap, the call that acquires the
+internal lifecycle lock first runs first. Destroying a scheduler concurrently
+with calls to its methods is unsupported.

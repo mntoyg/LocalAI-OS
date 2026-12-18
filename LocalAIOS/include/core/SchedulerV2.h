@@ -16,6 +16,8 @@ private:
 
     // guards tasks / runningIndex / tickCounter (touched by CLI + scheduler thread)
     mutable std::mutex mtx;
+    // Serializes scheduler worker creation, joining, and lifecycle transitions.
+    std::mutex lifecycleMutex;
 
     std::vector<Task> tasks;
     int runningIndex;
