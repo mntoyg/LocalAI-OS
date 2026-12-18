@@ -386,7 +386,7 @@ void testConcurrentStartAndStopCallsSerialize()
         callers.reserve(callerCount);
         for (std::size_t i = 0; i < callerCount; ++i)
         {
-            callers.emplace_back([&scheduler, &gate, i]() {
+            callers.emplace_back([&scheduler, &gate, i, startCallers]() {
                 gate.wait();
                 if (i < startCallers)
                     scheduler.start();

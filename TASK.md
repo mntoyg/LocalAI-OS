@@ -53,10 +53,11 @@ deterministic regression-coverage slices. Keep ThreadPool and demo mode deferred
 
 ## Current Slice
 
-P4 has a draft PR and passing hosted CI. P5 serialized lifecycle implementation
-and local gates are complete on `codex/localaios-p5-serialized-lifecycle` but
-remain uncommitted and unpublished. See `HANDOFF.md` for review and
-authorization requirements.
+P4 has a draft PR and passing hosted CI. P5 lifecycle changes were committed
+and pushed as `2e03d568a96054d00b091dbc144374bff21324fc` on
+`codex/localaios-p5-serialized-lifecycle`. Run #12 passed Linux and exposed an
+MSVC test-lambda capture error; the capture fix passes focused MinGW tests and
+is awaiting hosted CI.
 
 ## Role Assignments
 
@@ -66,16 +67,17 @@ authorization requirements.
   transitions. Destruction concurrent with method calls remains unsupported.
 - Config/CLI: no changes in P5.
 - QA: test-first reproduced `terminate called without an active exception` on
-  concurrent starts before the fix. Default and Release CTest now pass 7/7.
+  concurrent starts before the fix. Full default and Release CTest passed 7/7
+  before the MSVC capture correction; focused scheduler tests pass after it.
 - Security: reviewed lifecycle lock order and join-before-plugin-destruction;
   no issue found in the current diff. Full independent security scan pending.
-- PM: P4 draft PR #3 is open. P5 local implementation is not published.
+- PM: P4 draft PR #3 is open. P5 commit is pushed and the compile fix awaits CI.
 
 ## Next Slices
 
-1. Complete final diff and security review for P5.
-2. Obtain explicit owner authorization before commit and push.
-3. Keep P4 PR #3 unmerged until separately authorized.
+1. Commit and push the MSVC lambda-capture fix, then verify hosted Linux and
+   Windows CI.
+2. Keep P4 PR #3 unmerged until separately authorized.
 
 ## Open Risks
 
@@ -83,7 +85,8 @@ authorization requirements.
 - Local MSVC Release compilation failed because MSVC and MSYS UCRT headers were
   mixed. Hosted P3/P4 Windows CI passed; local toolchain contamination remains
   unisolated.
-- P5 has not been committed or pushed. P4 PR #3 is draft and unmerged.
+- P5 follow-up lambda-capture fix is local and not yet committed. P4 PR #3 is
+  draft and unmerged.
 
 ## Must Not Change
 
@@ -92,5 +95,4 @@ authorization requirements.
 - Do not claim runtime plugins are sandboxed or able to stop a hung callback.
 - Do not edit `LocalAIOS/docs/project-plan.md` or
   `LocalAIOS/tools/__pycache__/`.
-- Do not commit or push P5 without explicit owner authorization.
 - Do not merge without explicit owner authorization.
